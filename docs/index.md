@@ -8,6 +8,7 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 
 ## Recent entries
 
+- [**Your admin keyword has an accent: Nexter Blocks Pro blocks wp_capabilities by bytes but MySQL's collation reads the accented look-alike back as the real thing, so one anonymous registration POST makes you Administrator (critical, <= 5.0.10)**](alerts/2026-09-19-wordpress-alternate-surface-authz-drift-rest-ajax-import-wave-ghsa.md)
 - [**No gate, one gate, wrong gate: SurrealDB's twelve execution surfaces each re-implemented PERMISSIONS, so JS bridges, /export, LIVE-query subqueries, FOR-shadowed $auth, and swallowed THROW errors each walked around the check their sibling had (17 GHSAs, fixed 4.0.0)**](alerts/2026-11-21-surrealdb-wave-permission-engine-boundary-bypasses-ghsa.md)
 - [**The wire length is the memcpy bound: SOES EtherCAT slaves trusted every master-declared frame length, dispatched segment downloads on a bare command byte, and let SDO-written PDO mappings overrun fixed process-data buffers, so anyone on the plant segment corrupts slave memory (21 GHSAs, fixed 3.2.1)**](alerts/2026-11-21-soes-ethercat-slave-wave-master-declared-lengths-and-unguarded-command-dispatch-ghsa.md)
 - [**Your form permission activates their plugins: Everest Forms hands any form-builder capability the plugin-activation API, so a delegated low-priv user boots any dormant installed plugin and inherits its admin-context activation hooks (high, <= 3.6.4)**](alerts/2026-09-19-wordpress-alternate-surface-authz-drift-rest-ajax-import-wave-ghsa.md)
@@ -17,7 +18,6 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**The setup endpoint never closed: Budibase's one-time admin init reads "does a user exist" from a tenant namespace you choose in the request body, so any unused tenantId mints a fresh global admin on self-hosted single-tenant installs (high, <= 3.38.1)**](alerts/2026-06-22-budibase-gogs-skillctl-nuxt-automation-boundaries-ghsa.md)
 - [**The image ID is a file path: MONAI Label's default-off auth plus an unvalidated `image` query parameter let anyone on the network write files anywhere the process can reach, agents weaponized it in September, and CISA still has not listed it (9.8, <= 0.8.5, ITW watch)**](alerts/2026-10-02-ai-serving-rag-stack-authz-and-path-wave-ghsa.md)
 - [**One channel never calls the login check: vCenter's VMware Directory Service KEV'd auth bypass lets a network-position attacker skip authentication entirely, vCenter 7.0 has no public fix, and the second VDS bypass of 2026 says every sidecar is its own auth implementation (CVE-2026-123890, KEV)**](alerts/cisa-kev.md)
-- [**One agent certificate roots the whole fleet: Postgres Enterprise Manager let any monitored host create SQL and shell jobs on every other agent, read the CA key that mints agent certs as the postgres user, and decrypt every stored server password with a key identical across all installs (9 GHSAs, fixed 10.6.1)**](alerts/2026-11-20-pem-wave-agent-certificate-fleet-rce-shared-key-credentials-and-definer-search-path-ghsa.md)
 
 
 
