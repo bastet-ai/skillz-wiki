@@ -8,6 +8,7 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 
 ## Recent entries
 
+- [**Your scan report is the sink: Wfuzz writes target-controlled href values unescaped into the operator HTML report, so a malicious target runs JavaScript on your workstation when you open the report (<= 3.1.1)**](alerts/2026-10-13-metasploit-ws-perhandler-auth-regex-validation-escape-and-log-format-confusion-ghsa.md)
 - [**Your scoped bearer token is the robot password: Quay accepted registry JWTs as robot-account passwords, so a restricted token bought the robot's broader grants and kept minting tokens even after an admin reset that password (CVE-2026-134651, Red Hat Quay)**](alerts/2026-08-06-quay-mirror-vufind-handler-authority-boundaries-ghsa.md)
 - [**Any app, any tenant, any email: WPO365 Login verified Microsoft's signature but never checked the token's audience or home tenant, so an attacker-minted Entra ID token logs you in as any user including Administrator (< 45.0)**](alerts/2026-09-16-zitadel-keycloak-nezha-identity-provider-authority-boundaries-ghsa.md)
 - [**The un-audited dispatcher branch: Microweber's /api/Class/method router checked the expose-list only on the module path, so preloaded classes ran unauthenticated, gifting session forgery and option writes (<= 2.0.20)**](alerts/2026-08-04-sensor-cms-trust-boundaries-ghsa.md)
@@ -17,7 +18,6 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**The wire length is the memcpy bound: SOES EtherCAT slaves trusted every master-declared frame length, dispatched segment downloads on a bare command byte, and let SDO-written PDO mappings overrun fixed process-data buffers, so anyone on the plant segment corrupts slave memory (21 GHSAs, fixed 3.2.1)**](alerts/2026-11-21-soes-ethercat-slave-wave-master-declared-lengths-and-unguarded-command-dispatch-ghsa.md)
 - [**Your form permission activates their plugins: Everest Forms hands any form-builder capability the plugin-activation API, so a delegated low-priv user boots any dormant installed plugin and inherits its admin-context activation hooks (high, <= 3.6.4)**](alerts/2026-09-19-wordpress-alternate-surface-authz-drift-rest-ajax-import-wave-ghsa.md)
 - [**The URL path runs your code: Restrictions for BuddyPress splices the request URI into an eval'd double-quoted string, so a `{${...}}` path segment is unauthenticated one-GET RCE where WordPress slashing never applies (9.8, <= 1.5.4)**](alerts/2026-09-19-wordpress-shortcode-execution-hidden-field-upload-and-encrypted-blob-dispatch-ghsa.md)
-- [**Your namespace name is a SQL LIKE pattern: Quay's robot-account list escaped nothing, so a self-created namespace with an underscore pulled other tenants' robot accounts and their decrypted tokens into your response (9.9, Red Hat Quay)**](alerts/2026-08-06-quay-mirror-vufind-handler-authority-boundaries-ghsa.md)
 
 
 
