@@ -431,3 +431,13 @@ Operator rules:
 3. **No-toggle finding is a reportable hardening gap:** when the vendor states no configuration disables the unsafe behavior, include it; scope-creep findings (co-located privileged localhost services raise blast radius) strengthen severity narratives.
 
 Lab proof shape: two disposable accounts on your own instance, service A binds a marker page to 127.0.0.1, account B fetches it through A's port with B's own token; read-only marker, never user data.
+
+#### November 23 follow-up: Gradio history endpoints, the SSR proxy is a Host-header laundering channel for the operator's HF token ([GHSA-4cx6-qfwr-9vfq / CVE-2026-134825](https://github.com/advisories/GHSA-4cx6-qfwr-9vfq), high, 6.27.0 before 6.32.0)
+
+Gradio 6.27.0-6.31.x gated the `gradio/history.py` run-history endpoints behind a **loopback check on the request's `Host` header**. With `ssr_mode` enabled (the default in many deployments), legitimate page renders are proxied through a **local Node SSR server**, so remote attackers simply route their request through that SSR channel (or set `Host: localhost` where the proxy forwards it) and the server-side fetch appears to originate from loopback. The history endpoints then operate with the **operator's locally saved Hugging Face token**: list buckets, read records and assets, and write buckets under the operator's account, unauthenticated.
+
+Operator rules:
+
+1. **Any documented local proxy hop in the request path is a Host-header laundering channel.** Before trusting a `Host`-based (or `X-Forwarded-For`-based) loopback check on a dev/AI tool control plane, enumerate internal proxies: SSR/Next-style render servers, sidecar APIs, WebSocket bridges, MCP transports. Send your request through each hop and watch whether the loopback verdict flips. This is the DeepSeek Harness `Host: localhost` leg from October 8 generalized: the guard trusts a header a *middlebox will set for you*.
+2. **"Uses the operator's saved token" is the impact amplifier to name in reports.** The finding is not "history endpoints reachable"; it is full read/write of cloud buckets under a human's credential. When assessing local AI tooling (Gradio, JupyterLab-adjacent dashboards, model-UI servers), grep which server-side features carry ambient user tokens (HF, cloud, registry) and test those routes first through every loopback-laundering path you found.
+3. **Fingerprint `ssr_mode` remotely where possible** (SSR asset URLs, hydration markup, `/static/` response shapes); the vulnerable posture is config-dependent, and stating the precondition you proved is what keeps the report accurate. Lab: your own Gradio app with a disposable HF account token and a scratch bucket.
