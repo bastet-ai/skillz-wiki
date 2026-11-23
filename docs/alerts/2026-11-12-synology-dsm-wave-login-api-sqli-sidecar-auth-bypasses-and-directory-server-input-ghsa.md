@@ -71,6 +71,15 @@ Operator rules:
 1. **On NAS targets, drive the file pipeline end-to-end with hostile filenames and symlink canaries**: upload with traversal-shaped names, plant in-scope symlinks pointing at out-of-scope canaries, then trigger the *secondary* consumers (thumbnailer, indexer, extractor, preview) rather than the uploader. This wave's thumb/contentextract/MediaParser trio proves the secondary consumers are where the traversal survives.
 2. **Share-link surfaces get the traversal battery of their own**, separate from file manager routes: share services re-resolve paths from tokens and names with different code than the main file API.
 
+## 6. Follow-up (Nov 23): the OAuth API shell-constructs, argument delimiters reach file read/write
+
+- [GHSA-q23h-g4w3-g629](https://github.com/advisories/GHSA-q23h-g4w3-g629) / [CVE-2026-120382](https://nvd.nist.gov/vuln/detail/CVE-2026-120382) (**critical**, [Synology_SA_26_21](https://www.synology.com/en-global/security/advisory/Synology_SA_26_21), fixed 7.1.1-42962-10 / 7.2.1-69057-14 / 7.2.2-72806-11 / 7.3.2-86009-6 / 7.4.1-90080-2): improper neutralization of **argument delimiters in a command** in the OAuth API allows remote attackers to read or write arbitrary files and cause DoS. Same wave fingerprint as this page: GHSA version fields empty, per-CVE fix-branch subsets across the five parallel LTS lines (note this one extends a fifth band, 7.1.1-42962-10, that this page's original wave never listed).
+
+Operator rules:
+
+1. **OAuth/OIDC config endpoints are command-construction sites on appliances.** Provider-registration flows shell out to build token/redirect config (curl-style fetches, key writers, config-file generators). Run the argument-delimiter battery (`;`, `|`, `&&`, backtick, `$()`, newline, and bare leading-dash flag shapes) on every OAuth parameter: client_id, client_secret, redirect_uri, scopes, provider URLs, and display-name fields. This is the Nov 23 MCP kubectl flag-injection rule (argv position as flag) meeting the appliance shell-construct class already on this page via the VPN API leg.
+2. **A fifth fix branch appearing in a later advisory is a fleet-recon answer.** When a follow-up advisory lists a band the prior wave omitted, some estates sit on an older LTS line still unpatched for the newest class; per-CVE branch tables remain the version oracle with no banner.
+
 ## Validation checklist (lab or approved windows)
 
 1. Fingerprint DSM branch via per-CVE fix-branch tables and observable side effects; record which advisory band applies.
