@@ -159,6 +159,18 @@ Operator rules:
 
 Lab harness: local fixture page running the payload above in Safari 27.2 (or a pinned Chromium < 153 build), inert `alert(1)` only. Negative controls: drop `<svg>` or drop `<selectedcontent>` and confirm no execution.
 
+## November 24 follow-up: UWAS < 0.11.16 exempts whole Content-Type classes from body scanning, so relabeling the header skips the WAF byte-for-byte (CVE-2026-136241 / [GHSA-37rq-5vg5-xh3r](https://github.com/advisories/GHSA-37rq-5vg5-xh3r), medium)
+
+UWAS's `isAPContentType()` in `internal/middleware/security.go` treated `application/json`, `multipart/form-data`, and other exempted Content-Type values as "not worth scanning": SQLi, XSS, and shell/RCE **body** signatures were skipped entirely, the payload passed through unfiltered byte-for-byte, and no WAF event was logged. One header rewrite hides any body attack from an inspection layer that gates on content-type classification.
+
+Operator rules:
+
+1. **The Content-Type relabel is the first WAF-eviction probe, before payload mutation.** For any injection surface behind a WAF, replay the known-blocked payload with `Content-Type: application/json`, `multipart/form-data`, `text/xml`, `application/x-www-form-urlencoded` swapped in (keeping the backend's parser expectation intact), and diff blocked-vs-passed. A payload blocked under one type and passed under another proves the classifier gate, regardless of what the backend does with the label.
+2. **Classification-conditional inspection is a fail-open by design**: every exempt class (multipart, JSON, protobuf, "binary", oversized bodies, gzip-encoded) is a private channel to the backend, and the missing WAF event removes the defender's differential too. Enumerate exempt classes empirically: send one canary signature per Content-Type and record which never produce a block or an alert.
+3. **Parser mismatch is your friend here**: many backends parse the body by *content* (or by framework defaults) while the WAF classifies by *label*. JSON-in-form-urlencoded, form-in-JSON, and double-header (`Content-Type` twice with differing values) variants extend the battery, and the Netty/Zimbra lineage of label-vs-actual framing bugs says the label and the bytes routinely disagree.
+
+Lab harness: your own lab target behind the WAF (UWAS < 0.11.16 or any classifier-gated proxy), one inert canary signature per class, capture block/pass decision table plus WAF log presence per class. No third-party WAFs.
+
 ## Sources
 
 - [PortSwigger Research: What's in a tag name? JavaScript, apparently](https://portswigger.net/research/whats-in-a-tag-name-javascript-apparently) (Gareth Heyes, 2026-08-25)

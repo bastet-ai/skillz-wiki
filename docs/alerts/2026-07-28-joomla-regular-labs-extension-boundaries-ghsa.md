@@ -134,3 +134,13 @@ Include:
 - redacted session and token evidence with no production article, database, or user data.
 
 Bound impact precisely. A source-policy mismatch is not operating-system command execution; a resolved outside-root include path is not file disclosure until content is read; an AJAX lookup is not a mutation; handler entry under rollback is not a completed database replacement; and a spoofable client IP matters only when it changes a reachable authorization or content decision.
+
+## November 24 follow-up: Sourcerer < 17.0.2 decides PHP execution on the host article, then executes code blocks inserted by *other* extensions during preparation (CVE-2026-129425 / [GHSA-78vf-c578-vj88](https://github.com/advisories/GHSA-78vf-c578-vj88), high)
+
+Sourcerer decided whether PHP may run based on the **author or last editor of the host article** and applied that decision to complete code blocks that **other extensions** (Users Anywhere, Articles Anywhere) inserted into the article while it was prepared. A user able to edit a value rendered by such an extension, for example the display name in their own user profile, therefore had PHP executed in the context of a trusted article authored by a Super User.
+
+Durable axes extending this page:
+
+- **Fragment provenance is not host provenance.** The two-author matrix above tested who owned the article; this leg shows the executable bytes can arrive from a *different principal* at render time through a content-insertion extension. When any product composes a template from multiple sources (Joomla anywhere-extensions, WP shortcodes pulling profile fields, comment templates pulling signatures, email templates pulling profile data), the execution policy is evaluated against the container while the payload rides an included fragment. Audit every content-insertion extension pair: who can write the inserted value, and does the host's permission gate ever see the inserted bytes as untrusted?
+- **Low-privilege self-editable fields are code channels when rendered into permission-gated execution contexts.** The attacker-controlled value here was the *display name in the attacker's own profile*. Enumerate self-editable fields (name, bio, signature, alt text, organization) and every place they are rendered, then ask whether any renderer sits downstream of a code-execution gate keyed on the *rendering context's* owner rather than the *field's* owner.
+- Lab validation unchanged from the two-author matrix: disposable Super User host article, low-role attacker account editing only their own profile field, inert evaluation-counter marker inside the inserted value, no network/file APIs. Strong proof: low-role profile field -> trusted-article context -> counter increments.
