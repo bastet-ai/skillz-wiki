@@ -59,6 +59,17 @@ If you operate against any Erlang/Elixir gRPC service, a backend RPC, a transcod
 - Keep DoS proofs to memory-trend / ratio evidence on lab or authorized nodes; do not bring down shared or production BEAM nodes.
 - Record the exact `grpc` package version and whether `max_receive_message_length` / `grpc-timeout` defaults were in play.
 
+## November 24 follow-up: `:safe` still materializes any struct, and Ecto's cast-failure Inspect turns a pagination cursor into RCE (flop, [GHSA-pvw5-hqrm-5j3m](https://github.com/advisories/GHSA-pvw5-hqrm-5j3m) / CVE-2026-130411, critical, 15:32Z wave)
+
+The August leg above proved raw `binary_to_term/1` on wire bytes is a node-killer. The flop advisory proves the **mitigation is the hole**: `Flop.Cursor.decode/2` decoded `after`/`before` pagination cursor parameters with `:erlang.binary_to_term/2` in **`:safe` mode**, which is a deny-list of term types (fun, pid, port, external reference), **not a schema**. Maps pass, and a map with a `:__struct__` key is a struct of *any module*. Flop hands the decoded value to Ecto as a query parameter; a cursor nesting an `Ecto.Query.DynamicExpr` struct with a `DBConnection.Stream` struct as its binding fails the cast, Ecto builds an error message by **inspecting** the value, the `Inspect` implementation enumerates the stream, and `DBConnection` calls the module, function, and arguments carried in the stream's `:log` option. Unauthenticated request parameter to arbitrary function call, no `fun` term ever materialized. Affects flop 0.8.0 before 0.26.7, 0.27.0 before 0.27.3, 0.28.0 before 0.28.1, 0.29.0 before 0.29.2 (fix commits 4535794b, 6382b932, 82e9399a, 93fabace, bfd9ee23).
+
+Durable rules for any BEAM (or any typed-decoder) target:
+
+- **`:safe` is a type blocklist, not a gadget filter.** Sweep Elixir/Erlang apps for `binary_to_term` and check whether *struct positions* are reachable from the decoded term. The correct posture is schema-gated decoding (whitelist modules, or don't decode network bytes as native terms at all).
+- **The sink can live in the error path.** The cursor decode itself is inert; execution happened when the *cast failure error message* inspected the value. This is the PHP `__toString` / Java `readObject` gadget pattern in BEAM clothing: string-rendering, logging, and error-formatting of attacker-shaped data are code paths. Grep deserialization sites for every downstream consumer, including the ones that only run when something rejects the value.
+- **Fuzz pagination cursors as serialized-term sinks.** On Elixir/Phoenix APIs, base64 `after`/`before` cursor params are a standing `binary_to_term` endpoint. Submit crafted external terms (a struct tuple naming a canary module) and diff responses: a 500 error message that *renders your struct* proves the decoded term reaches inspection, which is the gadget prerequisite.
+- Bounded proof only: a lab Elixir app with the affected flop range, a canary struct whose `Inspect` implementation writes a marker file, patched-version negative control. Never fire real module/function/args pairs against a shared or production node; prove the primitive, stop at the marker.
+
 ## Notes on skipped / related items from this scan
 
 - The adjacent DoS-only and auth-bypass advisories in the same 2026-08-25 GitHub wave (PraisonAI/mcp-shell, Chainlit MCP, Echo `%2F`, urllib cross-origin redirect headers) were folded into their own follow-ups rather than this Erlang page, see the PraisonAI/mcp-shell/Chainlit agent-runtime follow-up and the canonicalization-differentials page.
