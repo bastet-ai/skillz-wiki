@@ -74,3 +74,14 @@ Operator rules:
 - Same-wave WP deser/SQLi thin singles (Tribulant Newsletters deser 9.8 + blind SQLi 9.3, Paytium deser 9.8, WBW Product Filter blind SQLi 9.3, User Profile Builder) are detail-free WPScan-style mirrors of the classes on this page and the Sept 19 pages, tracked without separate publication.
 
 Validation boundary: lab WP with the plugin installed, inert `O:` marker payloads that only write a synthetic option value to your own scratch row; never queue payloads on live comment forms.
+
+## November 24 follow-up: the template engine ships its own unserialize gadget switch (cakephp/twig-view `unserialize` filter, [GHSA-48qj-5wxh-m8hc](https://github.com/advisories/GHSA-48qj-5wxh-m8hc) / [CVE-2026-59192](https://nvd.nist.gov/vuln/detail/CVE-2026-59192), fixed 1.3.3 / 2.1.2)
+
+CakePHP's twig-view extension exposed a Twig `unserialize` filter with **no class restriction**, which the vendor states can be used as a deserialization RCE gadget whenever template content or a template variable reaches that filter. The fix bands (1.x before 1.3.3, 2.x before 2.1.2) restricted it, and the vendor notes the fix may break apps that legitimately deserialize PHP objects in templates, meaning real apps *do* lean on this filter.
+
+Operator rules:
+
+- **Enumerate framework-provided deserialization filters as a template-layer inventory, distinct from app-code sinks.** Twig `unserialize`, `serialize` round-trips, Smarty `{php}`-era remnants, and Blade-adjacent helpers are shipped conveniences that put `unserialize()` inside the rendering layer. On any PHP target, the recon question is which template engine plus extension packages are mounted (`composer.lock` fingerprints, `vendor/` paths, error-page framework banners), then which filters those extensions register.
+- **The sink pairing to hunt: user-controlled string + any path where it passes through a template that applies the filter.** This is second-order by nature (stored value rendered later), so the validation shape from this page's Prime Mover leg applies: plant an inert `O:` marker, trigger the render path, watch for the marker class's `__toString`/`__wakeup` effect on your own scratch object. Template-layer means the trigger surface is any page that renders the stored field, not an obvious unserialize call site in app code.
+- **Fix-shape tell:** the vendor's own "this fix may impact backwards compatibility" warning is an external admission that the filter was functional and used. For older-band fingerprinting, behavior on a template you control in a lab install of the same extension version confirms presence before you ever look for an injection point.
+- Validation boundary: lab CakePHP app with twig-view in the affected band, your own template, inert canary classes defined in your harness; never attempt object injection on third-party CakePHP installs.
