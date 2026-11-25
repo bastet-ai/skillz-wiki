@@ -165,7 +165,21 @@ For any Camel route that consumes an inbound message:
 - **Keycloak token expiry:** mint a synthetic access token, let it expire, present it through a Camel route with Camel-Keycloak auth; positive = route accepts the expired token (`IS_ACTIVE` check missing). Lab realm only.
 - **CloudEvent routing (Dapr/Knative):** inject a canary pub/sub name or extension field and observe producer-direction routing header propagation; stop at header-propagation evidence.
 
+## November 25 follow-up: Camunda 8, the session store is a deserialization sink, and whoever writes the backing index plants your gadget (CVE-2026-77230 / [GHSA-3r7p-3996-7mrq](https://github.com/advisories/GHSA-3r7p-3996-7mrq), critical, 8.8.0-8.8.46, 8.9.0-8.9.28, 8.10.0-8.10.9, 8.11.0-alpha1+)
+
+Camunda 8's persistent web-session feature stores session attributes as **Java-serialized blobs in a secondary store (Elasticsearch)** and reads them back through a plain `ObjectInputStream` with **no `ObjectInputFilter`**. Anyone with write access to the session index, e.g. the **unauthenticated Elasticsearch that Camunda's own docker-compose files deploy**, plants a crafted serialized object as a session document, then presents the matching session cookie to trigger deserialization in the Camunda service account. The advisory names the bundled **Commons Collections 3.1-RC1** as an available gadget chain, so this is datastore-write-to-RCE, not just OOB.
+
+Operator rules extending this page's `ObjectInputFilter` lineage:
+
+1. **Session storage is part of the session mechanism's attack surface.** For any app with server-side persistent sessions on an external store (Elasticsearch, Redis, JDBC, Hazelcast), enumerate the store directly: can you read session documents (cookie/hash harvesting) and write them (gadget planting)? The web app's auth gates tell you nothing about the backing index's own gates.
+2. **Vendor compose files are an exploit delivery channel.** Before deploying any vendor stack, diff its docker-compose for datastores with no auth binding (`discovery.type=single-node`, no `xpack.security`, ports published on 0.0.0.0). The datastore an app trusts is a pre-authenticated write channel into every trust decision that datastore backs (sessions, caches, queues, config).
+3. **Session cookie = deserialization trigger handle.** If the session id maps to a store row you can create, test whether a row you mint is ever deserialized: plant an inert OOB marker class first (DNS-only, per this page's permissive-filter pattern), never a real gadget chain, and report the parse-side sink.
+4. **Grep the read path for `ObjectInputStream` without `setObjectInputFilter`** in every framework that persists serialized state (Spring Session's JDBC/Redis serializers, shiro-redis, JSR-352/JBeret job repos, Quartz `JobDataMap`). Serialized-at-rest is the shape; the missing filter is the bug.
+
+Validation boundary: lab Camunda stack from the vendor compose with an owned DNS-callback marker object only; never serialize application classes into a live tenant's index.
+
 ## Sources
 
+- Nov 25 follow-up: [GHSA-3r7p-3996-7mrq / CVE-2026-77230](https://github.com/advisories/GHSA-3r7p-3996-7mrq).
 - Aug 29 follow-up: the 30 GHSAs listed inline above, each linked in the [GitHub Advisory Database](https://github.com/advisories).
 - Original wave context: the July 6 Apache Camel CVE wave and the JMS `ObjectMessage` deserialization advisory covered by this page's header.

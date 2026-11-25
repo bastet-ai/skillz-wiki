@@ -86,6 +86,17 @@ For each hop, include:
 - Why the next hop was reachable.
 - Where testing stopped and why.
 
+## November 25 follow-up: the AWS-managed SSM runbook that writes your commands into the Session Manager preferences document, and why "latest revision" is not a fix (CVE-2026-134070 / [GHSA-j242-6f68-5fhq](https://github.com/advisories/GHSA-j242-6f68-5fhq), high)
+
+The AWS-managed runbook `AWSConfigRemediation-EnableSystemsManagerSessionManagerAuditLogsToS3` accepts a crafted `S3KeyPrefix` parameter that injects unintended configuration, **including arbitrary commands**, into the account/Region's `SSM-SessionManagerRunShell` preferences document, but only when that document does not already exist in the Region. Commands planted there **run on managed instances when other users start Session Manager sessions**: runbook-execution permission becomes cross-user command execution on the fleet via an account-level config artifact. The second, rarer axis: because *any* user permitted to run the runbook selects which revision to run, vulnerable revisions stay exploitable after the fix ships; AWS is not deprecating pre-2026-10-22 revisions until January 15, 2027, so **upgrading alone is not sufficient**, the old revisions themselves are the attack surface.
+
+Operator rules for the AWS checklist above:
+
+1. **Managed runbooks that write config documents are privilege-escalation candidates.** Enumerate automation you can execute (`aws ssm list-documents --filters key=Owner,value=Amazon`), triage those whose actions write `SSM-SessionManagerRunShell`, Lambda configs, State Manager associations, or Config remediations. The pattern: principal with runbook-exec but no direct `ssm:UpdateDocument` still reaches the document through the runbook's own permissions (confused deputy via managed automation).
+2. **Absent-resource injection windows are real gates.** "Only vulnerable when the document doesn't exist" reads as an edge case; in a fresh Region it is the default state. Before claiming or dismissing, check existence: `aws ssm get-document --name SSM-SessionManagerRunShell --region <r>`; an absent document plus any runnable vulnerable revision = open path.
+3. **Revision pinning is an attack surface; enumerate versions, not just the latest.** `aws ssm describe-document --name <book>` shows `LatestVersion`; test whether older revisions still execute (`--version` on `start-automation-execution`). A fixed latest version does not mean the class is closed; record the version your proof used.
+4. **Session Manager preferences are a persistence layer worth auditing red-team-side too**: whoever controls `SSM-SessionManagerRunShell` controls a pre-auth shell hook that executes at every operator's session start on managed instances. Proof discipline: your own sandbox account/Region, a marker-command pref doc (write `/bin/true`-class inert command), never a live account without explicit authorization, and check for `DOCUMENT CREATE OR UPDATE FAILED` traces as the detection artifact.
+
 ## Durable lesson
 
 CI/CD is both an identity concentrator and a network bridge. A finding that looks like "one stale TeamCity/Jenkins/GitLab issue" can become a full cloud compromise when the build agent has production IAM permissions, access to backups, secret-store read privileges, or private-subnet reachability. Red-team reports should validate that chain end to end, while staying inside the authorized data-access boundary.

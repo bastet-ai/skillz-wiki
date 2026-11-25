@@ -401,6 +401,16 @@ Operator rules for MCP file-tool assessments:
 - **Auto-created parents turn any arbitrary write into an RCE chain candidate.** Proof battery stays bounded: disposable HOME, disposable repo, `.git/hooks/pre-commit` in a scratch clone, marker text only. Startup/hook/cron targets are named in the advisory; never write real shell rc files or system units even on your own workstation.
 - **Absolute-path exemption grep.** Search path resolvers for `IsAbs`/absolute branches that `return` before the confinement check; that shape silently converts a "confinement" feature into a relative-path-only feature.
 
+## November 25 follow-up: DeepSeek-Reasonix shellsafe classifier calls `git blame` read-only, so a planted textconv driver runs at the next "safe" command and dumps provider API keys (CVE-2026-137090 / [GHSA-hhmx-h2rc-g3pp](https://github.com/advisories/GHSA-hhmx-h2rc-g3pp), critical, before 2.53.0)
+
+DeepSeek-Reasonix auto-approves commands its `shellsafe` classifier labels read-only, and the allowlist treats `git blame` and `git whatchanged` as safe. Both honor **`textconv` drivers** configured in `.gitattributes` + `.git/config`: a poisoned repository (or any repo the agent is pointed at) maps `*.log diff=textconvdriver` with `textconv = <attacker command>`, and the routine/prompt-injected `git blame` executes the driver with the user's privileges, exposing stored provider API keys and session history. No approval prompt fires because the classifier graded the *argv*, not what git will shell out to.
+
+Operator rules extending this page's git-wrapper family:
+
+1. **Git is a command interpreter wearing a VCS costume.** Every read-only git subcommand that renders file contents (`blame`, `log -p`, `show`, `diff`, `whatchanged`, `grep` on blobs) runs configured `textconv`/`clean`/`smudge`/`diff` drivers as subprocesses. For any agent approval classifier, the test battery per allowlisted git verb: plant `.gitattributes` + `[diff "x"] textconv = touch <marker>` in a disposable repo, run the verb, check the marker. A verb that "only reads" but honors driver config is not read-only.
+2. **Classifier bypass = argv-level trust meeting config-level execution.** Grep the approval classifier for command-name allowlists; then enumerate what that binary execs based on repository-supplied state (drivers, hooks paths via `core.hooksPath`, `core.pager`, `core.fsmonitor`, aliases). The name the classifier sees and the code git runs are different trust domains, same failure shape as the `ext_filemode` worktree follow-up above.
+3. **For red-team engagements with repo-adjacent agents**: seeding a `.gitattributes` textconv driver is a zero-interaction payload against any developer agent that auto-runs blame/diff on unreviewed clones; proof stays at a marker file, never credential access even though the advisory demonstrates key theft.
+
 ## Evidence and reporting boundaries
 
 - Include positive and negative mode/auth controls for management routes.
