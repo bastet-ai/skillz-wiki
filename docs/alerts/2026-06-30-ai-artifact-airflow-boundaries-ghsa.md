@@ -95,6 +95,18 @@ Operator harness (disposable Airflow FAB lab, two synthetic users, `[fab] sessio
 
 Never retain or replay a real user's session cookie, and never test against a deployment whose sessions are live.
 
+## November 26 follow-up: TaskFlow decorators render Jinja a second time on the worker, so Dag-trigger permission becomes worker RCE (CVE-2026-120353 / [GHSA-rghf-2qx4-h6p2](https://github.com/advisories/GHSA-rghf-2qx4-h6p2), fixed in `apache-airflow-providers-standard` 1.22.0, `cncf-kubernetes` 11.0.0, `common-sql` 3.0.0, `common-ai` 1.2.0)
+
+The `@task.bash`, `@task.sql`, `@task.analytics`, and `@task.kubernetes_cmd` decorators, plus the entire `common.ai` family (`@task.llm`, `@task.agent`, `@task.llm_sql`, `@task.llm_branch`, `@task.llm_file_analysis`, `@task.llm_schema_compare`), rendered Jinja templates **a second time after the task runner had already rendered them**. Anything copied into `env`, `op_args`, `op_kwargs`, or the returned prompt/command/SQL was therefore evaluated as a template **on the worker**. A user who can only trigger a Dag run (trigger permission, supplying `run_conf`), or who controls text a Dag passes into one of these decorators as an argument or prompt (a ticket body, a downloaded document), could run arbitrary commands on the worker and read connection passwords and Variables.
+
+Operator axes this adds:
+
+- **Dag-trigger permission is a worker-RCE stepping stone wherever `run_conf` reaches decorated arguments.** The trigger UI/API is a data channel most Airflow assessments treat as low-value; this defect makes it a template-injection sink. On any authorized Airflow review, enumerate Dags where trigger-supplied values flow into `env`/`op_args`/`op_kwargs` of these decorators.
+- **Grep the Dag corpus for the decorator inventory.** `@task.bash`, `@task.sql`, `@task.analytics`, `@task.kubernetes_cmd`, `@task.llm`, `@task.agent`, `@task.llm_sql`, `@task.llm_branch`, `@task.llm_file_analysis`, `@task.llm_schema_compare` are the exact affected set; each decorator is a separate render path, so fix parity must be re-proven per decorator, not per provider package. The `common.ai` legs matter most on AI-enabled deployments: content handed to `@task.llm_file_analysis` or an agent prompt is attacker-authored text that becomes template syntax twice.
+- **Double-render is the template twin of validate-at-enqueue vs validate-at-execute.** Data is data at authoring time, template at first render, and template *again* at the worker; a value that safely survived one pass (escaped once, or sourced post-render) changes semantics the second time. Probe with literal `{{`, `{%`, and `{{ 7*7 }}` arithmetic pass-through markers in trigger conf and observe whether the worker evaluates them (marker file in scratch dir or arithmetic result surfacing in task logs), never reverse shells or real connection reads.
+- **Connection/Variable read is the quiet impact.** Even without command execution, second-render access to `{{ env.get(...) }}`-style lookups or connection resolution in error text is a credential-surface check; prove presence, do not collect values.
+- Validation rails: disposable Airflow deployment, synthetic Dag you author yourself, disposable connection canary, patched-provider negative control on each decorator family. Never trigger Dags on shared production schedulers with payload-laden run conf.
+
 ## Reporting notes
 
 - Lead with the precise crossed boundary: **LLM filename to filesystem path**, **artifact upload route to another user's model namespace**, **login field to LDAP filter**, **orchestrator SSH hook to unverified host key**, or **team-scoped secret miss to team-agnostic backend lookup**.
