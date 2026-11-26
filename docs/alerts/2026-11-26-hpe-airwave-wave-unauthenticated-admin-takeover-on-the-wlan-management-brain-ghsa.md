@@ -1,0 +1,54 @@
+# HPE AirWave wave (13 GHSAs): unauthenticated admin takeover on the WLAN management brain
+
+**Wave in one line:** the wireless LAN management console ships a full unauthenticated primitive ladder, two auth bypasses, unauthenticated command injection, and a certificate-validation bypass that also lands admin
+
+Source: GitHub Security Advisories published 2026-11-26T00:30Z, thirteen GHSAs from a single HPE Networking bulletin, [HPESBNW05186](https://support.hpe.com/hpesc/public/docDisplay?docId=hpesbnw05186en_us&docLocale=en_US) (final, 2026-11-25), for **HPE Networking Management Software (AirWave)**. Affected: **AirWave 8.3.0.7 and below**, fixed in **8.3.0.8**. Every GHSA ships empty package version fields, fingerprint bands from the bulletin, not the GHSA. Related pages: [Oct 7 ClearPass + AOS-S unauth ladder](2026-10-07-hpe-clearpass-aos-s-unauth-primitive-ladder-nac-trust-boundaries-ghsa.md) (the rule this wave validates), [Oct 1 wireless management-plane pre-auth wave](2026-10-01-wireless-management-plane-preauth-wave-hpe-instant-on-watchguard-ap-ghsa.md).
+
+Why this is durable: AirWave is the **management brain for Aruba WLAN/LAN estates**. It holds controller and switch admin credentials, SNMP strings, RADIUS/TACACS+ shared secrets, syslog flows, and config-push authority over every AP and controller in the estate. Compromise of AirWave is a fleet-wide pivot without touching a single network device. This bulletin puts **three unauthenticated critical primitives plus a fourth admin-grade bypass** on its web management interface in one vendor audit cycle, the same pattern the Oct 7 ClearPass page documented for the NAC brain, arriving for the management brain five weeks later exactly as that page's sibling re-sweep rule predicted.
+
+## Advisory table
+
+| GHSA | CVE | Sev. | Primitive |
+| --- | --- | --- | --- |
+| [GHSA-52gc-235f-mr49](https://github.com/advisories/GHSA-52gc-235f-mr49) | CVE-2026-133971 | critical 9.8 | **Unauthenticated auth bypass, web management interface, administrative access** |
+| [GHSA-5xxr-mwh2-rxrh](https://github.com/advisories/GHSA-5xxr-mwh2-rxrh) | CVE-2026-133972 | critical 9.8 | **Auth bypass in system functionality, network access, unauthorized actions** (two internal refs, VULN-1488/1489) |
+| [GHSA-fg38-qc74-cfhj](https://github.com/advisories/GHSA-fg38-qc74-cfhj) | CVE-2026-133973 | critical 9.8 | **Unauthenticated command injection, web management interface, arbitrary OS commands** |
+| [GHSA-4vmm-v2cg-wj72](https://github.com/advisories/GHSA-4vmm-v2cg-wj72) | CVE-2026-133979 | high 7.4 | **Unauthenticated improper certificate validation, circumvents auth controls, administrative access** (VULN-1494/1496) |
+| [GHSA-cr48-7x4q-hwxw](https://github.com/advisories/GHSA-cr48-7x4q-hwxw) | CVE-2026-133974 | high 8.8 | **Privilege escalation via user impersonation, low-priv attacker authenticates as an unintended user** |
+| [GHSA-2c2h-6xhg-6pq3](https://github.com/advisories/GHSA-2c2h-6xhg-6pq3) | CVE-2026-133975 | high 8.8 | **Low-privilege authenticated SQL injection, web UI + API, arbitrary SQL** (SIX internal refs: VULN-1492/1504/1505/1507/1508/1514) |
+| [GHSA-684w-w75c-j5xm](https://github.com/advisories/GHSA-684w-w75c-j5xm) | CVE-2026-133978 | high 7.5 | Low-priv authenticated command injection (conditional preconditions) |
+| [GHSA-m68c-pgjr-7jjw](https://github.com/advisories/GHSA-m68c-pgjr-7jjw) | CVE-2026-133977 | high 7.5 | Unauthenticated sensitive information disclosure |
+| [GHSA-p94w-pfm2-5fc9](https://github.com/advisories/GHSA-p94w-pfm2-5fc9) | CVE-2026-133976 | high 8.8 | Low-priv local missing integrity verification, modify trusted system data (scope changed) |
+| [GHSA-wwvg-rm3c-cprg](https://github.com/advisories/GHSA-wwvg-rm3c-cprg) | CVE-2026-133980 | medium 6.5 | Low-priv authenticated path traversal, web UI + API, OS file read (FIVE internal refs) |
+| [GHSA-fc98-w97q-2cjg](https://github.com/advisories/GHSA-fc98-w97q-2cjg) | CVE-2026-95795 | medium 6.5 | Low-priv authenticated missing authorization in API, data modification (THREE internal refs) |
+| [GHSA-xjm6-5gwv-j4w8](https://github.com/advisories/GHSA-xjm6-5gwv-j4w8) | CVE-2026-95794 | medium 6.5 | Low-priv authenticated XXE in web management interface |
+| [GHSA-vq8h-p6f3-2x66](https://github.com/advisories/GHSA-vq8h-p6f3-2x66) | CVE-2026-95796 | medium 6.1 | Unauthenticated reflected XSS in web management interface |
+
+The bulletin additionally bundles third-party legs the appliance inherits: OpenSSL TimeStamp-Response type confusion (CVE-2025-69420), PKCS#12 NULL deref (CVE-2025-69421), PKCS#12 BMPString one-byte pre-buffer write (CVE-2025-69419), and the **ca-certificates removal of eMudhra root CAs** whose intermediates signed with weak private keys (CVE-2026-114406, MITM arbitrary-hostname trust). HPE states no known exploit code against AirWave as of publication, no KEV entry at scan time: **KEV watch open**, per the Oct 4 NetScaler <24h precedent for this vendor family.
+
+## Operator axes
+
+1. **Sibling re-sweep validated.** The Oct 7 page's rule, "when one vendor product family gets a coordinated wave, re-sweep the vendor's sibling product families within the hour," is now confirmed with a fourth Aruba-ecosystem bulletin: Instant ON (late Sept), ClearPass + AOS-S (Oct 6), and now AirWave (Nov 25) from the same SIRT pipeline. Engagement rule: for any HPE/Aruba estate, inventory ALL management planes (Instant Central/ON, ClearPass, AirWave, SD-WAN/Edge) and check each vendor bulletin series separately; one bulletin window does not mean the audit cycle is over.
+2. **Pre-auth parse is the auth layer, again.** Two distinct unauthenticated auth bypasses plus unauthenticated command injection plus unauthenticated disclosure on the same web management interface means the interface layer processes attacker bytes before identity is established (same posture verdict as ClearPass's deserialization/format-string/SQLi quartet). Treat every reachable route's parse layer as untrusted-code surface; prioritize any appliance bulletin that lists **unauthenticated command injection**, that label says a request field reaches a shell without passing any credential check.
+3. **Certificate state is an authorization input** (133979). An improper certificate validation bug that "circumvents existing authentication controls" to admin access means the cert-handling path (client-cert auth, TLS termination config, or token-over-mTLS validation) is an auth decision, not transport decoration. Battery for any appliance with cert-based auth: self-signed cert accepted where CA-pinned is configured, expired/revoked-but-not-checked, wrong-usage EKU, chain-to-unintended-CA, and the mTLS-off sibling route reachable with a cert header replayed. Paired lesson: AirWave also repackages the **eMudhra weak-intermediate MITM** (114406): clients trusting the system CA store accepted arbitrary-hostname certs; when fingerprinting appliance TLS stacks, the CA bundle version is itself a version signal.
+4. **One CVE is not one bug: count the internal VULN refs.** The bulletin groups six distinct SQLi sinks under CVE-2026-133975, five traversal sinks under CVE-2026-133980, three API authz gaps under CVE-2026-95795. The GHSA/NVD view collapses them into one row each. Recon rule: **fetch the vendor bulletin text, not just the GHSA**, the internal-reference counts tell you the real finding surface, patch verification needs to exercise every route family in the cluster (UI + API pairs), and a "patched" instance can still carry the missed sibling sink. Low-priv SQLi with six sinks plus five traversals plus three missing-authorization API routes is a full read/write primitive set for any monitoring/helpdesk-tier account; enumerate those roles' surfaces separately from admin.
+5. **User impersonation leg (133974) is the identity-confusion tell.** "Authenticate as an unintended user" from a low-priv account means a session or token field lets the caller steer the identity binding, same family as the client-set `is_local_auth` (OpsTree REMS) and LOGGED-OUT-cookie-parsed-without-signature (Shipo) legs on the Sept 21 precedence page. Probe: request identity-bearing endpoints with another test account's identifier substituted into every session/actor/user field from your own low-priv token.
+6. **Bundled-library legs ride the appliance band.** OpenSSL and ca-certificates CVEs are listed inside the appliance bulletin with their own scores: fingerprinting an AirWave box means fingerprinting its bundled stack (TLS handshake cipher/order quirks, CA bundle behaviors). An appliance "fully patched to 8.3.0.8" claim should be checked against which library generations the fix branch shipped.
+
+## Validation workflow (authorized scope only)
+
+1. **Fingerprint first.** Version banner/login page shape against the bulletin bands (8.3.0.7 and below). GHSA fields are empty; the bulletin [CSAF text](https://csaf.arubanetworking.hpe.com/2026/hpe_networking_-_hpesbnw05186.txt) is the authoritative band source.
+2. **Unauthenticated route inventory.** Enumerate web-management and API route families without credentials; record status/size/latency per route (the 133977 unauth disclosure leg says some routes answer pre-auth). Proofs stay at version evidence, route-gating decision tables, and read-only markers.
+3. **Cert-channel battery** on any cert-auth or mTLS feature: the five-probe list in axis 3, lab instances only; never attempt to produce a trusted cert for a real host via the eMudhra leg.
+4. **Command-injection legs are appliance-bricking risks on production** (a dead AirWave takes config-push and monitoring for the whole wireless estate). Any execution proof belongs on a bench appliance in a disposable VM with synthetic commands and marker files. SQLi/traversal/authz proofs from a disposable low-priv account against synthetic rows and marker-only file reads; XSS proof is a harmless marker in a lab admin session.
+5. No public exploit code exists for any leg at scan time; do not extrapolate mechanics from the ClearPass wave, route surfaces differ even within one vendor.
+
+## Safety boundaries
+
+Authorized engagements only, per HPE's own workaround note the management interface should sit on a dedicated VLAN, its reachability from your test network is itself a finding worth reporting. Never run the command-injection or memory-corruption legs against production; keep captured TLS/cert artifacts to lab-generated material.
+
+## Sources
+
+- HPE bulletin [HPESBNW05186](https://support.hpe.com/hpesc/public/docDisplay?docId=hpesbnw05186en_us&docLocale=en_US) / [CSAF text](https://csaf.arubanetworking.hpe.com/2026/hpe_networking_-_hpesbnw05186.txt), published 2026-11-25
+- GitHub advisory rows linked in the table (published 2026-11-26T00:30Z)
+- OpenSSL advisory [2026-01-27](https://openssl-library.org/news/secadv/20260127.txt), Red Hat RHSB-2026-012 (eMudhra distrust)
