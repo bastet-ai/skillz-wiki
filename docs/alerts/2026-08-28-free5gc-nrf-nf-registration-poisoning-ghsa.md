@@ -73,9 +73,23 @@ Operator rules:
 - **Same-product re-sweep rule holds for free5GC**: three separate waves now (May batch, Aug NRF/AUSF, Nov 27 UPF/UDR). When one free5GC advisory lands, grep the whole repo's handler set (`handleAssociationSetupRequest`-style entry points per component: AMF/SMF/UPF/UDR/UDM/AUSF/NRF) for the missing-auth and unlocked-collection patterns rather than waiting for the next disclosure wave.
 - Validation: authorized lab free5GC deployment; PFCP association proof = association established from a lab peer with no credentials (record node-IDs and response), never injecting real session contexts or intercepting subscriber plane traffic; race proof = concurrent synthetic lab-subscriber subscriptions with synthetic SUPIs only.
 
+## November 27 second follow-up: the SMF side of the same PFCP surface, public-exploit association spoofing plus SMF resource exhaustion and an N3IWF IKEv2 parse crash (CVE-2026-137745 / [GHSA-94gp-vpcp-g845](https://github.com/advisories/GHSA-94gp-vpcp-g845), CVE-2026-137746 / [GHSA-q5wj-9w58-xm2f](https://github.com/advisories/GHSA-q5wj-9w58-xm2f), CVE-2026-137744 / [GHSA-vgmh-7qh3-fx6f](https://github.com/advisories/GHSA-vgmh-7qh3-fx6f), free5GC 4.3.0 / through 4.2.3, vuldb wave published 15:31Z)
+
+Four hours after the UPF/UDR legs, the same hunt landed on the SMF and N3IWF. `handleAssociationSetupRequest` in the **SMF's** `internal/pfcp/association.go` is a spoofing-grade authentication bypass with the exploit **publicly released** and patch commit aab44f6f named; a separate SMF routine burns resources on crafted input (exploit public, fix still awaiting acceptance); and `SecurityAssociation.Unmarshal` in the N3IWF's IKEv2 parser (`message/payload_securityassociation.go`, through 4.2.3, patch 41a452a7) crashes remotely with a public exploit.
+
+Operator rules:
+
+- **The 12:30Z rule (non-HTTP listener auth inventory) just paid rent on its first re-application.** Same function name, different component: the UPF leg got promoted at 13:1xZ, and the SMF mirror of `handleAssociationSetupRequest` was sitting in the same repo under `internal/pfcp/`. When one component's protocol handler is missing auth, `grep -rn handleAssociationSetupRequest` across **all** components before the next wave does it for you. This is the same-product re-sweep rule made concrete: two of today's four legs are literally the same handler in two NFs.
+- **Fix commits as sibling detectors.** Each vuldb leg here ships a named patch commit (aab44f6f, 41a452a7). Read the diff, identify the pattern (missing peer check at association admission, unchecked length in payload unmarshal), then grep the neighboring components for the unfixed shape; SMF, UPF, and N3IWF each re-implement PFCP/IKEv2 handling in their own packages, and one patched component says nothing about the others.
+- **IKEv2 parser DoS is recon-adjacent on N3IWF even when scored medium.** N3IWF is the non-3GPP access gateway (Wi-Fi calling, wireline); its IKEv2 port is the pre-auth surface where **all** payload classes get parsed before any credential is checked. Crafted SA payloads crashing `Unmarshal` is availability-only today, but the same fuzzing harness shape (per-payload-class malformed battery against `payload_*.go` Unmarshal functions) is exactly what finds the accept-instead-of-crash bugs next time. Enumerate the payload files, fuzz one class per run.
+- Validation boundary unchanged: lab free5GC only; SMF association proof = association established from a non-NF lab host with no credentials, recorded node-IDs only; IKEv2 crash proof = your own N3IWF instance, synthetic SA payloads, never a live operator gateway.
+
 ## Sources
 
 - [GitHub Advisory Database: free5GC GHSA-x8mj-6p3q-g5pp / CVE-2026-55068](https://github.com/advisories/GHSA-x8mj-6p3q-g5pp)
 - [GitHub Advisory Database: free5GC GHSA-334q-h5g3-fpxv / CVE-2026-55784](https://github.com/advisories/GHSA-334q-h5g3-fpxv)
 - [GitHub Advisory Database: free5GC UPF PFCP missing authentication GHSA-4h3q-9xp4-w5wh / CVE-2026-137742](https://github.com/advisories/GHSA-4h3q-9xp4-w5wh)
 - [GitHub Advisory Database: free5GC UDR subscription-collection race GHSA-w3wh-m654-fxr6 / CVE-2026-137743](https://github.com/advisories/GHSA-w3wh-m654-fxr6)
+- [GitHub Advisory Database: free5GC SMF PFCP association spoofing GHSA-94gp-vpcp-g845 / CVE-2026-137745](https://github.com/advisories/GHSA-94gp-vpcp-g845)
+- [GitHub Advisory Database: free5GC SMF resource consumption GHSA-q5wj-9w58-xm2f / CVE-2026-137746](https://github.com/advisories/GHSA-q5wj-9w58-xm2f)
+- [GitHub Advisory Database: free5GC N3IWF IKEv2 SA payload DoS GHSA-vgmh-7qh3-fx6f / CVE-2026-137744](https://github.com/advisories/GHSA-vgmh-7qh3-fx6f)

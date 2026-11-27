@@ -113,6 +113,16 @@ NATS Server applied `Nats-Trace-Dest` destination permission checks to ordinary 
   - Audit-side grep: for any per-message authorization function, `grep -rn` its call sites and confirm each connection-class ingress (client parser, leafnode parser, route parser) reaches it; an authorization helper called only from the client path is this bug's shape in any Go/Java/Rust broker.
   - Validation: two disposable NATS servers you own with synthetic accounts/subjects and your own leafnode credentials; observe which subjects receive trace events; never steer traces in someone else's fleet.
 
+## November 27 follow-up: Payload CMS trusts the client-supplied upload collection instead of the server-selected one, upload-scoped users read files outside their collection (CVE-2026-137936 / [GHSA-4cvv-hwx9-xv6h](https://github.com/advisories/GHSA-4cvv-hwx9-xv6h), medium, 3.25.0 before 3.90.0 and 4.0.0-canary before 4.0.0-canary.34)
+
+The headless-CMS wave adds a clean instance of the client-chooses-the-namespace axis: Payload's client upload handling used the **upload collection supplied by the client** rather than the one the server resolved for the request. In multi-upload-collection deployments, an authenticated user with upload permission on collection A can reach files in collection B by naming B in the request. Permission was checked against the right capability, wrong object space.
+
+Operator rules:
+
+1. **Server-derived namespace vs client-declared namespace is a grep-able decision on every file/upload API.** For each upload/download endpoint, ask: which string identifies the bucket/collection/tenant, where did it come from (session, route, DB record) or from the request (field, query param, path segment)? A request-sourced namespace paired with a capability check that ignores the namespace = this bug. Battery: with user-U holding upload rights on collection A only, replay upload/read/delete requests declaring collection B; positive = any cross-collection bytes moved or returned.
+2. **Capability checks that validate the verb but not the noun pair are the standing confused-deputy shape on this page** (the grpc-js-xds write-key/read-key mismatch is the config-plane twin). Report framing: the ACL model is per-collection, the enforcement path is not.
+3. Validation: two disposable collections in your own Payload instance with synthetic files; never enumerate real tenants.
+
 ## Reporting notes
 
 - Lead with the trust invariant that failed: namespace consent, TLS server identity, or browser-to-localhost origin isolation.
