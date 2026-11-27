@@ -62,7 +62,20 @@ Stop at "consumer connected to the attacker-registered endpoint" (Boundary 1) an
 - PoC profiles are removed from the NRF after the test; no real UE traffic is redirected.
 - Report the exact `nfServices.ipEndPoints` value, the discovery response showing the poisoned entry, and the consumer's connection to the lab endpoint.
 
+## November 27 follow-up: free5GC UPF accepts PFCP association setup with no authentication at all, and the UDR notification-collection race ships with public exploit (CVE-2026-137742 / [GHSA-4h3q-9xp4-w5wh](https://github.com/advisories/GHSA-4h3q-9xp4-w5wh), medium; CVE-2026-137743 / [GHSA-w3wh-m654-fxr6](https://github.com/advisories/GHSA-w3wh-m654-fxr6), medium, free5GC through 4.2.3)
+
+The 12:30Z vuldb wave lands two more free5GC legs. `handleAssociationSetupRequest` in `internal/pfcp/association.go` (UPF) performs **no authentication** on PFCP association setup; remote attackers can establish a node association. Separately, `internal/sbi/processor/subs_to_notify_collection.go` (UDR) has a race condition in the subscription-to-notify collection handling, with the exploit publicly released and a named patch commit (a4151ce1). Both are medium-scored by vuldb; both extend this page's core thesis: the SBI HTTP layer is only one of free5GC's trust surfaces.
+
+Operator rules:
+
+- **Sweep the non-HTTP protocol listeners as a separate auth inventory from the SBI routes.** SBI/OAuth hardening discussions cover the HTTP APIs; PFCP (UDP 8805 N4 / GTP-U 2152), NGAP (SCTP 38412), and Diameter (3868) each have their own, historically thinner, authentication story. PFCP association setup with no auth means an attacker who reaches N4 can become a peer node the SMF trusts for session establishment. Engagement checklist per core NF: enumerate every transport (TCP/UDP/SCTP x port x protocol), ask "what authenticates a peer on *this* listener," and test association/handshake acceptance from a non-NF host in the lab. A deployment that looks locked down from its SBI posture can be wide open on N4.
+- **Race conditions on notification/subscription collections are a reportable class when a public exploit ships.** The UDR `subs_to_notify_collection` race sits next to this page's Boundary 2 (SUPI-keyed auth-context clobber) in the same hunt: shared collections mutated without a compound critical section. Test shape: concurrent mutation pairs (subscribe/cancel, register/deregister, add/remove) against the same collection key and observe stale reads, ghost subscriptions, or doubled notifications. Patch-commit-identified vuldb items (the a4151ce1 here) are diff-able: read the fix to learn the lock boundary the code lacked, then probe neighboring collection handlers compiled under the same pattern.
+- **Same-product re-sweep rule holds for free5GC**: three separate waves now (May batch, Aug NRF/AUSF, Nov 27 UPF/UDR). When one free5GC advisory lands, grep the whole repo's handler set (`handleAssociationSetupRequest`-style entry points per component: AMF/SMF/UPF/UDR/UDM/AUSF/NRF) for the missing-auth and unlocked-collection patterns rather than waiting for the next disclosure wave.
+- Validation: authorized lab free5GC deployment; PFCP association proof = association established from a lab peer with no credentials (record node-IDs and response), never injecting real session contexts or intercepting subscriber plane traffic; race proof = concurrent synthetic lab-subscriber subscriptions with synthetic SUPIs only.
+
 ## Sources
 
 - [GitHub Advisory Database: free5GC GHSA-x8mj-6p3q-g5pp / CVE-2026-55068](https://github.com/advisories/GHSA-x8mj-6p3q-g5pp)
 - [GitHub Advisory Database: free5GC GHSA-334q-h5g3-fpxv / CVE-2026-55784](https://github.com/advisories/GHSA-334q-h5g3-fpxv)
+- [GitHub Advisory Database: free5GC UPF PFCP missing authentication GHSA-4h3q-9xp4-w5wh / CVE-2026-137742](https://github.com/advisories/GHSA-4h3q-9xp4-w5wh)
+- [GitHub Advisory Database: free5GC UDR subscription-collection race GHSA-w3wh-m654-fxr6 / CVE-2026-137743](https://github.com/advisories/GHSA-w3wh-m654-fxr6)
