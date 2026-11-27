@@ -52,6 +52,16 @@ Source: GHSA published 2026-11-12 22:23-22:44Z. The Ruby `addressable` gem shipp
 
 The three same-wave Addressable advisories (quadratic `normalize_path` [GHSA-qq38-m9mg-xjj5](https://github.com/advisories/GHSA-qq38-m9mg-xjj5), template ReDoS pair [GHSA-j82w-28jv-3pmj](https://github.com/advisories/GHSA-j82w-28jv-3pmj) / [GHSA-9f42-57jx-vpp3](https://github.com/advisories/GHSA-9f42-57jx-vpp3)) are availability-only and tracked without publication; note only that they share the 2.9.1 fix, so an unpatched `addressable < 2.9.1` in a Ruby stack means all five legs are live.
 
+## November 27 follow-up: ntfy web push allow-list, a `[^/]+` regex that lets `#` and `?` rewrite the host you actually dial (CVE-2026-138048 / [GHSA-ww63-fgm6-gf8p](https://github.com/advisories/GHSA-ww63-fgm6-gf8p), medium, before 2.38.3)
+
+Another parse-vs-connect leg, this time **regex-allowlist-vs-URL-parser** on a notification relay. ntfy's web push feature validates the subscriber endpoint host against `mozaws.net` / `notify.windows.com` using a pattern whose host portion was effectively `[^/]+`: an endpoint like `https://attacker.example#.mozaws.net/push` satisfies the regex (the `#` fragment and everything after it is still "host-ish" text to the pattern) while Go's URL parser puts the authority at `attacker.example` and treats `#.mozaws.net/push` as a fragment. The server then POSTs subsequent web push payloads to the attacker's (or an internal) host.
+
+Operator rules:
+
+1. **Fuzz the delimiter vocabulary, not just the hostname.** When an allow-list is a regex over a URL string, the first battery is every character the downstream URL parser treats as a structure boundary but the regex's character class admits: `#`, `?`, `@`, `\`, tab/newline, and the userinfo form `allowed.com@attacker.example`. Any cell where regex-accept and parser-host disagree is the bug; the author-written `[^/]+` is the fingerprint that nobody enumerated the boundary set.
+2. **Two-parsers-of-one-string-line applies to regex-vs-parser too.** The page's standing rule (validate-first-parser-only) generalizes: validator = regex, connector = `url.Parse`, and they disagree on where the authority ends. Replay shape: submit `{allowed-suffix-preceded-by-delimiter}` endpoints and diff the regex verdict against `url.Parse(s).Host` for each delimiter; prove with your own callback receiving the POST, never a real mozaws/notify endpoint.
+3. **Notification relays are SSRF primitives with a persistence bonus.** Push endpoints are stored subscriptions, so a poisoned registration turns every future notification into an attacker-request, not a one-shot fetch. When auditing any subscribe/webhook/push-registration surface, test stored-endpoint drift: register at validation time, then confirm subsequent deliveries hit the parser's host each time (the Typebot foreign-webhook leg on today's MCP page is the cross-workspace sibling of this trust placement).
+
 ## Safety
 
 - **Owned callbacks only.** The "bad" peer you demonstrate is your own no-content host, never a real internal or metadata address.
