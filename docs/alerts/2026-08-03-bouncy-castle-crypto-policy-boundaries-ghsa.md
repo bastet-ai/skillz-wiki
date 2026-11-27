@@ -171,6 +171,16 @@ Operator rules:
 - Differential fixture (generated keys only): build one valid envelope signed by a synthetic CA-pinned cert (control), then one self-signed envelope embedding the attacker's own cert. Positive evidence = `verify_envelope_bsp()` returns success on the second envelope against <0.13.0 while the pinned `verify_envelope()` path and the >=0.13.0 fail-closed default reject it. Record whether the consuming application gates authentication, authorization, or payment on that boolean.
 - Validation boundary: lab SOAP endpoint under your control, locally minted certificates, synthetic envelopes; never replay live WS-Security tokens or test signature forgery against third-party services.
 
+## November 27 follow-up: sequoia-openpgp DSA verification admits generator 1, public value 1, and that key signs every message (CVE-2026-115841 / [GHSA-74jj-wrpr-v5mg](https://github.com/advisories/GHSA-74jj-wrpr-v5mg), medium, default Nettle build)
+
+sequoia-openpgp's DSA signature verification does not reject a public key whose generator g = 1 and public value y = 1 before handing it to the cryptographic backend, and the default Nettle build (and OpenSSL) accepts the degenerate parameters under that key a signature verifies **for every message**. Ordinary DSA keys are unaffected; the exposure is the application that accepts the degenerate certificate as authoritative (this page's family: the trust anchor and parameter validation are separate gates, and skipping either voids the other).
+
+Operator rules:
+
+- **Parameter validation is a distinct gate from signature math, and verifiers routinely skip it.** On any signature scheme, the full battery is {small-order elements, g=1, y=1, y=0, p=q degenerate moduli, invalid curve points, alg=none/HS256-mixed} per scheme, not just "bad signature." A verifier that rejects modified signatures but imports attacker-supplied *keys* without parameter checks is impersonable via key minting, exactly like the soapbar embedded-cert leg above; the two bugs are the same sentence with different inputs.
+- **Backend divergence is part of the finding.** Advisory states Nettle and OpenSSL accept the key while other builds may not: when testing any crypto library, run the degenerate-key battery against the *shipped default backend*, and record backend/build as an evidence field. Same rule as the hMailServer code-page legs: the default configuration is the target, not the maximal-security configuration.
+- Differential fixture (generated keys only): mint the degenerate DSA keypair locally, sign two unrelated synthetic messages, verify both against a sequoia build that trusts the cert. Positive = both verify. Record whether the consuming app gates any auth decision on that verify boolean. Lab-only; never present a manufactured key against a live OpenPGP web of trust or third-party verifier.
+
 ## Evidence and reporting checklist
 
 - [ ] Absent-field inference findings record the exact packet/subpacket omitted and each verifier's inferred vs explicit answer.
