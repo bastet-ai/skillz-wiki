@@ -559,4 +559,16 @@ import xml.etree.ElementTree as ET
 
 ---
 
+## The scanned target attacks back: adversarial-DNS and weak-seed findings in Nmap itself (before 7.992, Nov 27 2026 wave)
+
+Three advisories flip the trust direction of every scan: the **host you scan** is an untrusted input source for your scanner process.
+
+- **massdns resolver UAF pair, attacker-controlled DNS answers crash (possibly execute in) your scanner.** [CVE-2026-137978 / GHSA-5wmc-vfq3-gfv5](https://github.com/advisories/GHSA-5wmc-vfq3-gfv5) (`process_request` frees still-referenced requests when rescheduling after a DNS server disconnects) and [CVE-2026-137977 / GHSA-cj2r-gmph-p2xw](https://github.com/advisories/GHSA-cj2r-gmph-p2xw) (`handle_write` dereferences freed requests after writes; timed responses plus forged ICMP port-unreachable). An attacker answering for >=2 configured DNS servers controls scanner memory state. Operator consequences: on red-team infra, run scans from machines whose resolver path you control (own recursive resolver, pinned `--dns-servers` to owned infrastructure where policy allows), and treat scanner crashes during a scan of a specific target as a **target-side fingerprint**, not network flakiness: a target that reliably kills your Nmap is advertising its own DNS/ICMP interception stack.
+- **Unseeded `math.random` in `nse_main.lua` lets a scanned host recover a heap address from `-sC` traffic.** [CVE-2026-137979 / GHSA-qh48-rv7f-wvq6](https://github.com/advisories/GHSA-qh48-rv7f-wvq6): NSE scripts emit `math.random`-derived values; a malicious target observes them, brute-forces the seed, and derives a scanner-side heap address that weakens local exploit ASLR assumptions. General rule: any scanner/script engine that uses a default-seeded PRNG for protocol values (ports, nonces, boundaries, tags) leaks state to the peer; audit NSE scripts and your own tooling for `math.random`/`rand()` without explicit seeding per run.
+- **Scanner-hardening recon for defenders-of-your-own-infra and bug-bounty platform testing alike:** version-check your Nmap (`nmap --version`, before 7.992 affected) before long campaigns against adversarial targets, since a crashed scan silently truncates coverage and biases results toward targets that don't attack back.
+
+This is the scanner-side twin of the wiki's "protocol peer = trust boundary" rule (Aug 5 MQTTX Electron page): the trust audit applies to the tool holding the probe, not just the product under test.
+
+---
+
 *Remember: Nmap is a powerful tool that can be detected by security systems. Always use it responsibly and within the scope of your authorization. Consider the impact on target systems and networks.*
