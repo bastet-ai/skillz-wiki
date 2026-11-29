@@ -61,3 +61,11 @@ This implies:
 
 ## References / examples
 - RustFS credentials in logs (CWE-532): https://github.com/advisories/GHSA-r54g-49rx-98cr
+
+## November 29 follow-up: redaction walkers that only mask string values (CVE-2026-138379 / [GHSA-fcj9-hgfw-jf9x](https://github.com/advisories/GHSA-fcj9-hgfw-jf9x), medium, flare-redact before 1.13.1)
+
+The redaction helper's object walker masks sensitive keys (`password`, `cvv`, `pin`, `cookie`, `authorization`) only when the value is a string. Numbers, objects, arrays, and binary data under those keys pass through unchanged, so a secret that arrives as a number (a numeric PIN, a numeric CVV, a numeric token) or as a nested object/array under a sensitive key lands in the log in clear text. The fix is the 1.13.1 walker; the operator lesson is a standing check on every redaction helper you rely on.
+
+- **Audit predicate:** for every redaction helper in your stack (logging frameworks, Sentry/APM scrubbers, gateway/proxy log encoders, Fluent Bit/Vector processors), grep the walker for the type check on the value. If it is `typeof value === 'string'` or `isinstance(value, str)`, every non-string value under a sensitive key is a leak.
+- **Probe battery:** seed a disposable log record with a sensitive key carrying (a) a numeric value, (b) an object, (c) an array, (d) a binary/blob payload, and (e) a nested sensitive key inside a non-string value. Confirm the walker masks all of them; a pass on the string case alone is not evidence.
+- **Reporting frame:** pair the leaked value with the key name and the sink (log line, Sentry event, gateway response). The finding is the type-check gap, not the specific secret.

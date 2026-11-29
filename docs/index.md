@@ -8,6 +8,7 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 
 ## Recent entries
 
+- [**The redaction walker masks only string values, so numeric, object, array, and binary secrets under sensitive keys pass through unchanged, and the JWT wrapper that never pins `alg` accepts `alg: none` tokens, so re-run the redaction and algorithm-confusion batteries on every helper you rely on (CVE-2026-138379, CVE-2026-138378)**](best-practices/secure-logging-secrets.md)
 - [**The notification sidecar has two egress legs, not one: Apprise ignores `verify_certificate` on the SMTPS/STARTTLS path so a network-positioned attacker intercepts AUTH credentials and notification contents, and the same library leaks auth headers on redirect, so enumerate both the redirect handling and the transport-validation handling separately (fixed 1.12.0, CVE-2026-138256)**](alerts/2026-10-08-asynchttpclient-coordinated-wave-client-side-credential-crossing-replay-digest-downgrade-and-cookie-store-failures-ghsa.md)
 - [**Your MCP sidecars are the soft edge of the agent stack: one server leaves `/sse` and `/messages` outside its auth middleware so anyone can drive the operator's API key, seven more bind `/mcp` to `0.0.0.0` unauthenticated, and two "read-only" SQL tools are keyword denylists missing `INTO OUTFILE`, `COPY TO`, and `httpfs`, so prompt-injected content writes files and dials metadata (8 GHSAs)**](alerts/2026-11-27-mcp-tool-server-wave-unauthenticated-tool-ports-and-read-only-labels-with-real-sql-ghsa.md)
 - [**The low-code builders' outbound guard fails everywhere at once: ToolJet wires its safe resolver as `dnsLookup` so the policy IP is never the connected IP, seven datasource plugins never call the guard at all, Helm ships a published static `secret_key_base`, and a pull request title lands raw in a release workflow shell block (12 more GHSAs, second wave in 48 hours)**](alerts/2026-11-26-budibase-tooljet-wave-unverified-sso-email-and-client-scope-id-authorization-collapse-ghsa.md)
@@ -17,15 +18,4 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Shiro's AD realm never got the 2014 empty-password fix: through 3.0.1, `ActiveDirectoryRealm` without `principalSuffix` treats an empty username and empty password as a real login against any directory that allows anonymous binds, so replay the original CVE-2014-0074 PoC on current builds (fixed 3.0.2, CVE-2026-137686)**](alerts/2026-09-21-auth-method-precedence-http-verb-allowlists-and-acl-tiebreak-drift-ghsa.md)
 - [**Your Host header writes objects into the cache: W3 Total Cache truncates Host-derived Memcached keys so a Subscriber injects serialized PHP objects that the bundled Guzzle FileCookieJar, reached through the plugin's own autoload bridge, unserializes into arbitrary file write and RCE, with the same key collision buying Subscriber-to-Administrator first (<= 2.11.0, CVE-2026-135616)**](alerts/2026-09-19-wordpress-shortcode-execution-hidden-field-upload-and-encrypted-blob-dispatch-ghsa.md)
 - [**Push a volume, own the host: LXD never validates the snapshot names a migration peer supplies when receiving a custom storage volume, so a client restricted to one project writes root-owned files to any host path (root code execution) or recursively deletes any chosen path, the same defect shape from the November Incus wave landing in the fork eight days later (before 4.0.16, 5.0.12, 5.21.10, 6.10.2)**](alerts/2026-11-19-incus-coordinated-wave-restricted-project-flag-escape-dnsmasq-root-execution-forged-tls-chain-and-migration-peer-traversal-ghsa.md)
-- [**The tenant's migrate role buys a camera on the cluster network: KubeVirt's decentralized live migration dials the unvalidated `connectURL` field of a migration object from the privileged sync-controller and prints connection-refused, DNS-fail, and pinned-TLS errors into a status condition the tenant can read, so `kubevirt.io:migrate` becomes a port-liveness oracle reaching services the tenant's NetworkPolicy blocks (5.0, CVE-2026-137596)**](alerts/2026-09-17-request-derived-identity-vendure-guard-composition-and-blind-ssrf-oracle-ghsa.md)
-
-
-
-
-
-
-
-
-
-
 
