@@ -46,3 +46,14 @@ Model-sharing culture makes checkpoint files the most-trusted untrusted artifact
 
 - GitHub Advisory Database, published 2026-11-24T21:31Z: the thirteen GHSAs linked in the table.
 - ZDI-CAN-28091, 29214, 29241-29243, 32262, 32600-32603, 32653, 32834, 33055 as cited per advisory.
+
+## November 30 00:3xZ follow-up: CHGNet `from_file()` calls `torch.load()` with `weights_only=False`, and the model file is a pickle gadget (CVE-2026-138444 / [GHSA-fxhh-6q57-mr22](https://github.com/advisories/GHSA-fxhh-6q57-mr22), high, through 0.4.2)
+
+CHGNet's `CHGNet.from_file()` calls `torch.load()` with `weights_only=False` (the default in older PyTorch), so a crafted `.pth.tar` model file containing a pickle `__reduce__` gadget executes code with the privileges of the user loading it. The fix commit (5403c44c) and the model.py line 686 are the reference points.
+
+Operator rules extending this page's loader-sink family:
+
+1. **`weights_only=False` is a standing RCE primitive.** Any `torch.load()` call that does not explicitly pass `weights_only=True` (or `weights_only=False` with a known-safe gadget set) is a pickle-deserialization sink. Grep the dependency tree for `torch.load(` and check every call site for the `weights_only` argument; the absence of the argument is the bug, not the presence of a gadget.
+2. **`from_file()`-style convenience constructors are the underrated sink.** The advisory's primitive is a convenience constructor that wraps `torch.load`; the same pattern appears in every ML library that exposes `from_file()`/`load_model()`/`load_checkpoint()`. Enumerate every such constructor in the target's dependency tree and fuzz the file argument with a crafted pickle gadget.
+3. **The `.pth.tar` shape is the carrier.** The advisory names `.pth.tar` as the file shape; the same tar-wrapped-pickle pattern is used by PyTorch checkpoints, DeepSpeed optimizer states, and HuggingFace-style model archives. A `.pth.tar` is a tar archive containing a pickle; the tar-slip and pickle-gadget batteries from this page both apply.
+4. Validation: your own CHGNet instance or a disposable venv, a synthetic `.pth.tar` you build with an inert marker gadget, loaded in a disposable container. Never load third-party or production model weights on a workstation holding credentials.
