@@ -78,3 +78,12 @@ Strong finding titles:
 - `Low-privilege Cisco SD-WAN Manager upload reaches arbitrary filesystem write boundary`
 
 In the body, include the vulnerable version range, the actor role, the expected authorization or path confinement, the observed bypass, and a canary-only proof. Avoid claiming full remote code execution, root compromise, or tenant data access unless the customer separately authorized and demonstrated that complete chain in a lab.
+
+## November 30 follow-up: LiteSpeed Web Server shared-host handler-account drift (CVE-2026-131924 / GHSA-29wm-jrqh-pvxr, 2026-11-30)
+
+LiteSpeed Web Server before 6.3.7 build 10 mishandles PHP script-handler selection after a per-directory configuration file (`.htaccess`) is removed or renamed: a low-privileged shared-hosting tenant executes code as the server-level script-handler account instead of its own. This is a different failure mode from the June 2026 cPanel plugin symlink leg on this page (plugin path handling vs. per-directory handler selection), so it is folded here as a sibling boundary rather than a duplicate.
+
+- **Handler-selection state is a standing boundary.** The defect is not a path check; it is a per-directory config file whose absence silently re-binds the tenant's PHP execution to the server-level handler account. For shared-hosting assessments, enumerate the per-directory config surface (`.htaccess`, `.user.ini`, LiteSpeed `.htaccess`-equivalents) and test the removed/renamed-file state, not just the present-file state.
+- **Account-drift probe.** Confirm which account the tenant's PHP executes as (e.g. via a benign `whoami`-equivalent marker in a lab, or a handler-account-dependent file read) before and after the per-directory config file is removed or renamed. The drift is the finding, not the file itself.
+- **Fingerprint the server.** `Server` header and LiteSpeed tells (`X-LiteSpeed-Cache`, `LiteSpeed` in error pages) identify the stack; the affected range is the same 6.3.7 build 10 boundary, so a fixed-version control is the negative control.
+- **Do not publish the exact drift mechanism.** The advisory names the handler-selection failure and the account consequence; the exact per-directory config file semantics are vendor-internal. Keep the proof to the observed account drift and the canary-only file effect.
