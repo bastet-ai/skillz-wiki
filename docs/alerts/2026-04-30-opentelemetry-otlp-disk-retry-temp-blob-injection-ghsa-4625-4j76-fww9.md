@@ -92,3 +92,23 @@ Operator axes this adds:
 - **Masking is a string-match, not a grammar.** The masker recognizes only exact keyword spellings and only in the position it expects; a password under any other spelling, or under a keyword the driver does not recognize, lands in the log. Probe battery: seed a connection string with the password under `PWD`, `" PWD"`, `"PWD "`, `"Passwd"`, `"sslpassword"`, `"Password"`, and a misspelled keyword, then read the log.
 - **The debug log is a standing disclosure surface.** Debug and CommLog are off by default and only an administrator turns them on, which means the log is present exactly when the operator is debugging and the log is most likely to be attached to a bug report or sent to support. Treat any debug log that contains SQL text, data, or connection details as a standing secret-disclosure surface, not a one-off.
 - **Lineage now six layers:** retry blobs → native-loader race → compiler sentinel cache → IaC catalog clone → lock-library cleanup/side-files → driver debug log. Same rule, new verbs: the "already exists, trust it" verdict on a name the attacker can compute is the defect, whether the follow-on action is load, exec, delete, or append.
+
+## December 1 follow-up: OpenTelemetry Collector exporterhelper metadata partition-key collisions ([GHSA-cx3c-rmcx-ff35](https://github.com/advisories/GHSA-cx3c-rmcx-ff35), medium, OpenTelemetry Collector exporterhelper `metadataKeysPartitioner`)
+
+The exporter queue-batching code builds its per-tenant partition key by joining metadata key names and values with a single `\x00` byte, with no length prefixes or value counts. Two different sets of client metadata can therefore produce the same key. Their telemetry is then batched together and exported under the first request's metadata.
+
+For example, with `metadata_keys: [x-shard, x-tenant]`, these two requests produce the same key `x-shard\x00s\x00x-tenant\x00tenant-victim`:
+
+- Request A: `x-shard: ["s", "x-tenant", "tenant-victim"]`, no `x-tenant`
+- Request B: `x-shard: ["s"]`, `x-tenant: ["tenant-victim"]`
+
+Both are routed to the same partition batcher. When the batch is flushed, the merge function keeps only the first request's context, so all data in the batch is exported with that context's metadata (which downstream exporters use for tenant routing and headers).
+
+The partitioner was introduced in v0.147.0. The fix encodes each key's value count and each value's length with `binary.AppendUvarint`, so boundaries are unambiguous.
+
+Operator axes this adds:
+
+- **A partition key built by concatenation is a collision surface.** Any code that joins key names and values with a separator (`\x00`, `:`, `,`, `|`) without length-prefixing or count-prefixing is one multi-valued header away from a cross-tenant batch. Probe: send two requests with different metadata layouts that produce the same joined key and check whether the exported telemetry carries the wrong tenant's metadata.
+- **Multi-valued headers are the trigger.** The bug requires a client that can send repeated (multi-valued) headers for the configured metadata keys. Enumerate every receiver/exporter pair that forwards client metadata (`include_metadata: true`) and check whether the partitioner handles repeated values.
+- **The merge function keeps the first context.** When a batch is flushed, the merge function keeps only the first request's context, so all data in the batch is exported with that context's metadata. A victim's telemetry can be exported under the attacker's metadata and routed to the attacker's tenant or storage.
+- **Lineage now seven layers:** retry blobs → native-loader race → compiler sentinel cache → IaC catalog clone → lock-library cleanup/side-files → driver debug log → partition-key collision. Same rule, new verbs: the "already exists / by-convention path, trust it" verdict on a name or sibling the attacker can write is the defect, whether the follow-on action is load, exec, delete, append, or batch-merge.
