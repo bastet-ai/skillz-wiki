@@ -59,3 +59,16 @@ Adjacent from the same 12:31Z batch, tracked without publication: e-Sushrut HMIS
 - Name the boundary class per leg: machine-identity forgeability, operation-level auth absence, cross-tenant scope drift, update-metadata containment failure, config-to-root injection, audit-integrity tampering.
 - Include the auth matrix and the appliance-ID entropy observation; those are the reproducible artifacts.
 - Fingerprint the build first: anything below 2026.4.1 HF3 is in scope for this wave; record the exact build, and cross-reference the two prior N-central KEVs when prioritizing.
+
+## December 1 follow-up: WinLats 3.04 cleartext-FTP updater, hardcoded credentials, no integrity check (CVE-2026-59110 / GHSA-x6fm-8436-v72j)
+
+The 12:31Z unreviewed wave carried a WinLats leg that is the same shape as the N-central update-metadata leg on this page: **the update channel is a write target, not a read-only feed**.
+
+The built-in FTP auto-update feature in WinLats 3.04 (winlats.exe) by SIA Assako Smart retrieves a replacement archive (WINLATS.ARJ) over cleartext, unauthenticated FTP from a hardcoded host (www.assako.lv) using hardcoded credentials, extracts it with ARJ E -y, and installs the contained winlats.exe with no code-signing, hash, or integrity verification. Because the update domain assako.lv was unregistered at disclosure, a remote unauthenticated attacker who registers it (or performs MITM on the cleartext channel) can serve an attacker-controlled executable, yielding arbitrary code execution as the local user when a user initiates the in-app update.
+
+Operator axes (extending this page's update-metadata thesis):
+
+1. **The update channel is a write target, not a read-only feed.** The N-central leg on this page puts file-write-outside-download-dir plus service-account code execution into the software-update metadata path; the WinLats leg puts the same shape into a desktop application's built-in updater. Both are the same primitive: **the update channel is a write target, not a read-only feed**.
+2. **Cleartext + hardcoded credentials + no integrity check = MITM or domain-registration RCE.** The WinLats leg is the canonical shape: cleartext FTP, hardcoded credentials, no code-signing, no hash, no integrity verification. The attacker either registers the unregistered domain (the update domain was unregistered at disclosure) or performs MITM on the cleartext channel. Both are the same primitive: **the update channel is a write target, not a read-only feed**.
+3. **The update domain is the fingerprint.** The update domain (www.assako.lv) is the fingerprint; the update domain is the audit target. Enumerate the update domain from the application's source or from the network traffic, then check whether the domain is registered, whether the channel is cleartext, and whether the archive is signed or hashed.
+4. **The update channel is a write target, not a read-only feed.** The N-central leg on this page puts file-write-outside-download-dir plus service-account code execution into the software-update metadata path; the WinLats leg puts the same shape into a desktop application's built-in updater. Both are the same primitive: **the update channel is a write target, not a read-only feed**.

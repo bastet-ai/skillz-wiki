@@ -87,3 +87,17 @@ LiteSpeed Web Server before 6.3.7 build 10 mishandles PHP script-handler selecti
 - **Account-drift probe.** Confirm which account the tenant's PHP executes as (e.g. via a benign `whoami`-equivalent marker in a lab, or a handler-account-dependent file read) before and after the per-directory config file is removed or renamed. The drift is the finding, not the file itself.
 - **Fingerprint the server.** `Server` header and LiteSpeed tells (`X-LiteSpeed-Cache`, `LiteSpeed` in error pages) identify the stack; the affected range is the same 6.3.7 build 10 boundary, so a fixed-version control is the negative control.
 - **Do not publish the exact drift mechanism.** The advisory names the handler-selection failure and the account consequence; the exact per-directory config file semantics are vendor-internal. Keep the proof to the observed account drift and the canary-only file effect.
+
+## December 1 follow-up: JCE forged-placeholder XSS pair, internal data-mce-* attributes converted into script elements (CVE-2026-136330 / CVE-2026-133735)
+
+The 12:31Z unreviewed wave carried a Joomla Content Editor (JCE) cluster, both legs the same shape: **JCE trusted internal `data-mce-*` placeholder attributes in pasted/inserted content and converted forged placeholders into script elements or event handlers when the editor profile allows JavaScript or event attributes**.
+
+- **Inserted content XSS** ([GHSA-7q2q-6w22-v35f / CVE-2026-136330](https://github.com/advisories/GHSA-7q2q-6w22-v35f), high, 2.9.0-2.9.99.15 and 3.0.0-3.0.6, fixed 2.9.99.16 and 3.0.7): pasted or inserted content with a forged `data-mce-*` attribute is converted into a script element or event handler, executing in the session of the user.
+- **Stored XSS in content loaded from the database** ([GHSA-6cwj-452f-56qx / CVE-2026-133735](https://github.com/advisories/GHSA-6cwj-452f-56qx), high, 2.9.0-2.9.99.10, fixed 2.9.99.11; 3.x not affected): content loaded from the database with a forged `data-mce-*` attribute is converted into a script element or event handler, executing in the session of another user opening the content in the editor.
+
+Operator axes (extending this page's JCE profile-upload boundary):
+
+1. **Placeholder attributes are a trusted-input class.** JCE uses `data-mce-*` attributes as internal placeholders; any content that carries those attributes (pasted, inserted, loaded from the database) is a trusted-input surface. Enumerate the placeholder vocabulary from the editor's source or from a known-good paste, then forge each attribute with an event-handler value.
+2. **The editor profile is the gate.** Both legs require the editor profile to allow JavaScript or event attributes; the profile is the precondition, not the content. Enumerate the profile's allowed-attribute set and test the forged attribute against it.
+3. **Stored vs inserted is a two-leg battery.** The stored leg (content loaded from the database) and the inserted leg (pasted/inserted content) are the same primitive with different triggers; test both. The stored leg is the cross-user finding (one user's content executes in another user's session), the inserted leg is the same-session finding.
+4. **Fingerprint the editor.** JCE version and profile configuration are the fingerprint; the affected ranges are 2.9.0-2.9.99.15 and 3.0.0-3.0.6, so a fixed-version control is the negative control.
