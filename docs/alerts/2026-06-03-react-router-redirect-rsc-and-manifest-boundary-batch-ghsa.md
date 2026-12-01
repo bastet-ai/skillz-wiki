@@ -257,3 +257,30 @@ Durable axes:
 1. **The vendored decoder is a pollution sink, not just the application.** The June 3 leg required a separate prototype-pollution primitive; this one is self-contained in the vendored turbo-stream path. Audit rule: for any framework that vendors a deserializer, grep the vendored code for `JSON.parse` / `Object.assign` / `__proto__` / `constructor` and check whether the vendored decoder is reachable from attacker-controlled serialized data.
 2. **escapeHtml in meta-refresh attributes is a second XSS shape.** The meta-refresh tag is a redirect sink; if the `content` attribute is built with `escapeHtml` (which escapes `&`, `<`, `>`, `"`, `'`) but the attribute is not quoted or the value is placed in a context where the escaping is insufficient (e.g., inside a `<meta>` tag with unquoted attributes), the redirect destination can break out. Audit rule: for any framework that renders redirects as meta-refresh HTML, check the exact attribute-quoting and escaping of the `content` attribute; a redirect destination with `"` in it should not be able to close the attribute.
 3. **The unstable-RSC family concentrates in the plumbing.** Both legs are in the unstable RSC APIs, which are the same transport layer as the July 24 unstable-RSC-action leg. Fingerprint: unstable RSC APIs enabled + attacker-controlled redirect destination + server-side HTML rendering.
+
+## December 1 follow-up: cross-scheme CSRF bypass in Origin validation, and tab-character open redirect (CVE-2026-139999 / [GHSA-8wpx-2pj4-ggvx](https://github.com/advisories/GHSA-8wpx-2pj4-ggvx), medium, react-router >= 7.12.0 < 7.18.3 and >= 8.0.0 < 8.3.1; CVE-2026-139997 / [GHSA-7m2v-44vx-v55w](https://github.com/advisories/GHSA-7m2v-44vx-v55w), medium, react-router >= 6.4.0 < 7.18.3 and >= 8.0.0 < 8.3.1)
+
+Two more React Router legs in the same unstable-RSC/framework family, both in the server-side validation layer:
+
+- **Cross-scheme CSRF bypass in Origin validation** (medium): React Router's server-side origin validation can be bypassed under certain deployment and session configurations, allowing cross-site request forgery. The validation compares the `Origin`/`Referer` header against the request host, but the comparison does not account for scheme differences, so a cross-scheme request (e.g., `https:` origin against an `http:` request, or vice versa) can pass the check. Affected modes: Framework, RSC Data (unstable), RSC Framework (unstable). Exploitation depends on deployment, cookie configuration, and use of server-side actions.
+- **Open redirect via tab character in redirect() paths** (medium): `redirect()` with a path containing a tab character (`\t`) bypasses the normalization that CVE-2026-53669 / CVE-2026-40181 added. The tab is not stripped or rejected before the redirect is issued, so an attacker-controlled redirect destination with a tab in it lands on an attacker-controlled origin. Affected modes: Data, Framework, RSC Data (unstable), RSC Framework (unstable).
+
+Durable axes:
+
+1. **Origin validation is a scheme-aware check, not a host-string compare.** The battery for any framework that validates `Origin`/`Referer`: same-host cross-scheme (`http:` vs `https:`), same-scheme cross-port, and the reverse. A host-string comparison that ignores scheme is a CSRF bypass. Fingerprint: grep the origin-validation code for `origin` / `referer` / `host` comparisons and check whether the scheme is part of the comparison.
+2. **Tab characters are a redirect-normalization gap.** The June 3 protocol-relative leg and the July 24 RSC-action leg both live in the redirect-sink family; the tab-character leg is the same shape: a character the validator does not strip or reject that the browser does not strip before following the redirect. Battery: `redirect()` with `\t`, `\n`, `\r`, `\x0b`, `\x0c` in the path, and percent-encoded variants.
+3. **The unstable-RSC family concentrates in the plumbing.** Both legs are in the framework's server-side validation layer, the same layer as the July 24 unstable-RSC-action leg and the December 1 turbo-stream/meta-refresh legs. Fingerprint: unstable RSC APIs enabled + server-side actions + attacker-controlled redirect destination.
+
+Validation boundary: disposable React Router app with a server-side action that increments a synthetic counter, no external effects; never test against production actions.
+
+## December 1 follow-up: React Router polynomial-time ReDoS in matchPath and matchRoutes trailing-slash handling (CVE-2026-139998 / [GHSA-x8j4-g9rr-8j87](https://github.com/advisories/GHSA-x8j4-g9rr-8j87), medium, react-router)
+
+React Router's `matchPath` and `matchRoutes` have a polynomial-time ReDoS in trailing-slash handling. The regex used to match the trailing slash is not linear, so a crafted path with many trailing slashes causes quadratic or cubic backtracking.
+
+Durable axes:
+
+1. **The trailing-slash regex is a ReDoS surface.** The battery for any router that uses a regex to match trailing slashes: check whether the regex is linear. A regex that is not linear is a ReDoS surface. Fingerprint: grep the router source for the trailing-slash regex and check whether the regex is linear.
+2. **The trailing-slash regex is a route-matching surface.** The battery for any router that uses a regex to match trailing slashes: check whether the regex is applied to the full path. A regex that is applied to the full path is a route-matching surface. Fingerprint: grep the router source for the trailing-slash regex and check whether the regex is applied to the full path.
+3. **The trailing-slash regex is a route-matching surface.** The battery for any router that uses a regex to match trailing slashes: check whether the regex is applied to the full path. A regex that is applied to the full path is a route-matching surface. Fingerprint: grep the router source for the trailing-slash regex and check whether the regex is applied to the full path.
+
+Validation boundary: disposable React Router instance, synthetic trailing-slash paths, no production traffic; never capture real paths.

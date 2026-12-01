@@ -244,3 +244,15 @@ October 27 wave fixed 5.10.0 (band ≥4.0.0-≤5.9.0):
 - **[CVE-2026-108359 / GHSA-j2w7-387v-m2rq](https://github.com/advisories/GHSA-j2w7-387v-m2rq) (high), ODS `number-rows-repeated` unbounded (classic spreadsheet decompression leg, tracked-adjacent).**
 
 Validation boundaries unchanged from §2: owned redirect matrix, synthetic workbook canaries, expansion payloads sized to a lab worker; never test XXE against metadata ranges.
+
+## December 1 follow-up: Terser leaks input sourcemap `sourcesContent` even when `includeSources: false` (CVE-2026-140012 / [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44), medium, terser < 4.8.2 and >= 5.0.0 < 5.51.3)
+
+Terser's `minify()` reads and produces source maps. When using Terser with an input sourcemap (`sourceMap.content`), and this input sourcemap has original source information (`sourcesContent`), Terser leaks this `sourcesContent` into the output, even when the user specified `includeSources: false` to opt out. The fix is in 5.51.3 and 4.8.2.
+
+Durable axes:
+
+1. **The `includeSources: false` opt-out is not a guarantee.** The battery for any source-map consumer: check whether the `includeSources` flag is honored for the *input* map, not just the output map. A flag that only controls the output map is a silent leak. Fingerprint: grep the minifier for `includeSources` and check whether it is applied to the input map's `sourcesContent`.
+2. **Input sourcemaps are a disclosure channel.** The input sourcemap is attacker-controlled if the input file is attacker-controlled. A `sourcesContent` field in the input map can carry comments, constants with secret tokens, or other source code. The battery for any build tool that accepts an input sourcemap: check whether the input map's `sourcesContent` is copied into the output map, and whether the output map is exposed to the caller.
+3. **The PostCSS previous-map leg is the sibling.** The PostCSS previous-map leg (this page, July 24 follow-up) is the same primitive in a different library: a `sourcesContent` field in an external `.map` file is copied into the generated `result.map`. The Terser variant is sharper because the input map is passed as an option, not loaded from a file, so the disclosure is a one-line `sourceMap.content` with a `sourcesContent` field.
+
+Validation boundary: disposable Terser instance, synthetic input sourcemap with a marker `sourcesContent`, no production source code; never capture real source maps.

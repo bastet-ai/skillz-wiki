@@ -73,3 +73,15 @@ Do not place these cookies in a real browser session. The positive is **one stru
 - **Battery:** enumerate every application that constructs a `ResponseCookie` (or equivalent) from user-influenced data, `name`, `content`, `domain`, `path`, `extension`, and send each field with a `; SameSite=None` and a `; Domain=<attacker-host>` payload. The positive is an extra attribute in the `Set-Cookie` header that the application did not authorize.
 - **Fingerprint:** the bug is in the serializer, not the caller, so the same application is safe behind a fixed library and vulnerable behind an unfixed one. Check the library version, not the application code.
 - **Same-class sibling:** the undici `setCookie()` leg (this page, section 3) and the Electron SameSite-not-applied-to-link-opened-windows leg (debug-mode page) are the other cookie-attribute boundaries. Run the same battery on every cookie-rendering path in scope.
+
+## December 1 follow-up: cookie crate private cookie nonces repeat in processes that fork (CVE-2026-140014 / [GHSA-8wcq-xq25-7fhm](https://github.com/advisories/GHSA-8wcq-xq25-7fhm), medium, cookie >= 0.14.0 < 0.18.3 and >= 0.11.3 < 0.12.0)
+
+Private cookies are sealed with AES-256-GCM using a random 96-bit nonce. Affected versions drew the nonce from `rand`'s thread-local generator, `rand::thread_rng()`. That generator hands out bytes from an internal buffer and only notices that the process has forked when the buffer is refilled. A process that forks therefore continues, in both the parent and the child, from the same buffered bytes, and the private cookies sealed first on each side of the fork use the same nonces.
+
+Durable axes:
+
+1. **The `rand::thread_rng()` buffer is not fork-safe.** The battery for any Rust web application that forks: check whether the `rand::thread_rng()` buffer is refilled after the fork. A buffer that is not refilled after the fork is a nonce-reuse surface. Fingerprint: grep the Rust source for `rand::thread_rng()` and check whether the buffer is refilled after the fork.
+2. **The nonce-reuse surface is a cryptographic primitive.** The battery for any AES-GCM consumer: check whether the nonce is unique per seal. A nonce that is not unique per seal is a cryptographic primitive. Fingerprint: grep the AES-GCM consumer for the nonce generation and check whether the nonce is unique per seal.
+3. **The fork-safety surface is a deployment shape.** The battery for any Rust web application that forks: check whether the application forks. A fork that is not handled is a nonce-reuse surface. Fingerprint: grep the Rust source for `fork()` and check whether the application handles the fork.
+
+Validation boundary: disposable Rust web application, synthetic private cookies, no production traffic; never capture real cookies.

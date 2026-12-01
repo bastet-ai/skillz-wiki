@@ -307,3 +307,15 @@ Operator rules:
 - **Unexecuted cell outputs are attacker data.** Notebook *content* triage that only looks at `source` misses `outputs[].metadata` entirely; when assessing any ingest that parses ipynb (converters, viewers, LLM context loaders, artifact scanners), the outputs/metadata trees are untrusted input with file-path-shaped fields inside.
 - **Delivery shape for authorized labs:** the trigger is a human or CI running `jupyter nbconvert --to markdown evil.ipynb`, pairs with every "open this notebook" phishing vector; validate with a marker `filename` pointed at a scratch dir inside a disposable export root only, never at shell-startup files, keys, or config.
 - **Sibling-field sweep after any ipynb traversal fix:** the same metadata objects carry `output_type`, `data` MIME keys, and per-format converter fields; each converter family (latex/rst/asciidoc/markdown) has its own path handling, test all four spellings after any fix.
+
+## December 1 follow-up: http-proxy-middleware crashes on `Upgrade` request to a path outside `pathFilter` followed by TCP RST (CVE-2026-140102 / [GHSA-hvp5-3mrg-q5hg](https://github.com/advisories/GHSA-hvp5-3mrg-q5hg), high, http-proxy-middleware >= 0.8.0 < 2.0.12, >= 3.0.0-beta.0 < 3.0.11, >= 4.0.0-beta.0 < 4.2.2)
+
+A remote unauthenticated attacker can crash the whole gateway process with a single `Upgrade` request and a TCP RST, even when the path is outside the `pathFilter`. The `upgrade` handler is registered on the server, but the `pathFilter` check is not applied to the `upgrade` event, so the `upgrade` handler runs and the `error` event is emitted on the socket. If the `error` event is not handled, the process crashes.
+
+Durable axes:
+
+1. **The `upgrade` event is a separate route family from the `request` event.** The battery for any proxy that registers an `upgrade` handler: check whether the `pathFilter` is applied to the `upgrade` event. A `pathFilter` that only applies to the `request` event is a bypass. Fingerprint: grep the proxy source for `upgrade` and check whether the `pathFilter` is applied to the `upgrade` event.
+2. **The `error` event is a crash surface.** The battery for any proxy that emits an `error` event: check whether the `error` event is handled. An unhandled `error` event on a socket crashes the process. Fingerprint: grep the proxy source for `error` and check whether the `error` event is handled.
+3. **The `Upgrade` request is a route family that skips the generic middleware stack.** The battery for any proxy that registers an `upgrade` handler: enumerate the `upgrade` event and check each against every file-access gate. The June 18 leg (`?worker` magic param) is the sibling: a magic param that reads the file before any `server.fs` check.
+
+Validation boundary: disposable http-proxy-middleware instance, synthetic `Upgrade` request, no production traffic; never capture real requests.
