@@ -296,3 +296,20 @@ Reusable operator checks:
 
 1. **Content-Type parameter formatting skips `validator('json')`/`validator('form')` while handlers still read the fields.** Adding whitespace before semicolons, trailing semicolons, or underscored parameter names (`application/json ;`, `application/json;charset=utf-8;`, `application/json;x_=y`) makes the validator receive empty objects; the handler then reads the rejected body fields unvalidated. Rule: validator selection keyed on Content-Type means the **header is a validation selector the attacker controls**; re-run every gated-write battery with parameter-formatting variants before concluding a route is validated. Differential shape: validator-correct object vs handler-received object per variant, two-column evidence table.
 2. **`app.mount()` forwards the wrong path when a custom `getPath` adds a prefix, so path-scoped middleware (auth) is skipped while the mounted app still resolves the route** ([GHSA-mgmq-qvj5-cf4j](https://github.com/advisories/GHSA-mgmq-qvj5-cf4j)). Classic two-parsers-of-one-path: middleware matches the pre-transform path, the mounted handler matches the post-transform path. Probe: any mounted sub-app with path-scoped middleware gets crafted-prefix requests comparing middleware-hit vs handler-hit per variant.
+
+## December 2 follow-up: n8n sandbox-escape cluster (JavaScript Task Runner, expression evaluation, Merge node SQL mode)
+
+Three critical advisories published 2026-12-02T16:08-16:53Z, all fixed in n8n 2.10.1 / 2.9.3 / 1.123.22, all with the same shape: an authenticated workflow editor reaches host-side execution through a sandbox that was supposed to contain the work.
+
+| Advisory | Boundary worth testing |
+| --- | --- |
+| [GHSA-jjpj-p2wh-qf23](https://github.com/advisories/GHSA-jjpj-p2wh-qf23) / CVE-2026-27495 | The JavaScript Task Runner sandbox escapes. On internal Task Runners (default mode) this is full compromise of the n8n host; on external runners the attacker gains access to or impact on other tasks executed on the runner. Requires `N8N_RUNNERS_ENABLED=true`. |
+| [GHSA-vpcf-gvg4-6qwr](https://github.com/advisories/GHSA-vpcf-gvg4-6qwr) / CVE-2026-27577 | Expression evaluation escapes the expression sandbox. Crafted expressions in workflow parameters trigger unintended system command execution on the host running n8n. This is the follow-up to CVE-2025-68613 (GHSA-v98v-ff95-f3cp), the same class re-opened. |
+| [GHSA-wxx7-mcgf-j869](https://github.com/advisories/GHSA-wxx7-mcgf-j869) / CVE-2026-27497 | The Merge node's SQL query mode executes arbitrary code and writes arbitrary files on the n8n server. |
+
+Reusable operator checks:
+
+1. **Sandbox-escape battery on the workflow editor.** For every sandboxed execution surface (JavaScript Task Runner, expression evaluation, Merge SQL mode, Python Code node), replay the same workflow-author role against the sandbox and look for host-side effects: file writes, process spawns, or network connections from the runner. Internal runner mode is the highest-value target (host compromise); external runner mode is a second tier (runner-local impact). Confirm `N8N_RUNNERS_ENABLED` and `N8N_RUNNERS_MODE` before concluding.
+2. **Follow-up-to-follow-up fingerprint.** CVE-2026-27577 is the second escape in the expression-evaluation family after CVE-2025-68613. When a sandbox-escape fix ships, re-test the same surface with fresh payloads rather than trusting the fix; the fix may close the specific payload, not the class.
+3. **Merge node SQL mode as a write target.** The Merge node's SQL query mode is a separate execution path from the database nodes already on this page. Treat it as a distinct sandbox: configure a scratch schema, submit a benign SQL query, and observe whether the query executes against the intended database or whether the sandbox escapes to the host filesystem.
+4. Same reporting discipline: state the runner mode, the sandbox surface, the caller role, and the host-side effect. Never claim host RCE without a demonstrated host-side effect in the lab.
