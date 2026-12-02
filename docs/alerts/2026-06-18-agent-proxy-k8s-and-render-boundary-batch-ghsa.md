@@ -319,3 +319,14 @@ Durable axes:
 3. **The `Upgrade` request is a route family that skips the generic middleware stack.** The battery for any proxy that registers an `upgrade` handler: enumerate the `upgrade` event and check each against every file-access gate. The June 18 leg (`?worker` magic param) is the sibling: a magic param that reads the file before any `server.fs` check.
 
 Validation boundary: disposable http-proxy-middleware instance, synthetic `Upgrade` request, no production traffic; never capture real requests.
+
+## December 2 follow-up: BBOT `github_workflows` module path-containment bypass (CVE-2026-14967 / [GHSA-h359-45mw-f872](https://github.com/advisories/GHSA-h359-45mw-f872), low, BBOT >= 2.3.1 < 3.0.0)
+
+BBOT's `github_workflows` module could be induced to write a downloaded artifact outside its configured output directory: its path-containment check did not resolve `..`, so a crafted `CODE_REPOSITORY` URL could traverse out of the intended folder. The write is bounded to two directory levels above the output location and its target is determined by the operator's configuration, not the attacker.
+
+Operator rules:
+
+1. **Path-containment checks must resolve `..` before comparing.** The June 18 BBOT module legs (symlink follow, Postman workspace name, Docker registry realm) are the sibling: every module that writes a file derived from a URL or a remote-controlled field is a traversal candidate. Grep the module source for the containment check and diff it against the resolved absolute path; a `startswith` on the raw (unresolved) path is the finding.
+2. **Bounded-traversal is still a finding.** The write is bounded to two levels above the output location, but the target is determined by the operator's configuration, not the attacker. A recon scanner that writes outside its output dir can overwrite dotfiles, SSH keys, or shell startup files when the operator's config points the output dir at a sensitive location.
+3. **Fingerprint:** `github_workflows` module + `CODE_REPOSITORY` URL field = the probe surface. Prove with a marker artifact in a disposable output directory only; never overwrite real scan output.
+4. Validation boundary: disposable BBOT instance, marker-only `CODE_REPOSITORY` URLs you control; never overwrite real scan output or dotfiles.

@@ -468,3 +468,14 @@ Operator rules:
 2. **Claim-source fingerprint.** Grep the OIDC provider's ID-token builder for where `email_verified` comes from. If it reads `user.IsActive` (or any account-level flag) instead of the email row's verified state, the whole claim is decorative. The fix pins the claim to the primary email's activation state.
 3. **External-RP impact.** The finding is only as good as the relying party's trust model: an RP that matches users by verified email will bind the attacker's unverified address to the victim's account. Test with an owned RP or a lab OIDC client; never rely on a third-party RP's behavior without checking its claim-handling code.
 4. Validation boundary: your own lab Forgejo instance, disposable accounts, marker-only email addresses you control; never read real user emails or tokens.
+
+## December 2 follow-up: Convex Auth sign-in rate limiting bypass, verification-code brute force (CVE-2026-141544 / [GHSA-c3rg-jwq9-3233](https://github.com/advisories/GHSA-c3rg-jwq9-3233), high, Convex Auth < 0.0.95)
+
+Convex Auth's Email or Phone OTP provider does not rate-limit sign-in attempts, so an unauthenticated caller can guess the verification code within its lifetime. Short numeric codes (fewer than 8 digits) are reachable by brute force; longer ones are much less so. The fix is v0.0.95; the workaround is to ensure `generateVerificationToken` returns a minimum 8-digit code.
+
+Operator rules:
+
+1. **Rate-limit-state audit is {counter-keyed-by}: per-attempt-token = broken, per-account = correct, per-IP = bypassable via XFF.** The listmonk TOTP counter-reset leg on this page (Nov 13) is the sibling: the lockout protects the token, not the account. For any OTP/verification-code flow, probe whether the limiter is keyed to the account, the token, or the IP, and whether the counter resets on re-login.
+2. **Code-length is the entropy budget.** The advisory's own exposure statement is "short numeric codes (fewer than 8 digits) are reachable by brute force." Audit the code-generation function for the digit count and charset; a 6-digit numeric code is 1e6 guesses, a 4-digit code is 1e4. Report the code length and the observed attempt budget, not just "no rate limit."
+3. **Probe shape on your own lab account:** script {request code, guess 1..N, re-request, repeat} on a disposable Convex Auth instance; 5 minutes of requests distinguishes the designs. Never drive OTP guessing against a production admin.
+4. Validation boundary: your own lab Convex Auth instance, disposable accounts, marker-only email/phone addresses you control; never capture real tokens.

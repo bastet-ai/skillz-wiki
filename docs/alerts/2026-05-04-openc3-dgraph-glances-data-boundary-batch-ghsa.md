@@ -51,3 +51,14 @@ Operational interfaces are often deployed “inside” trusted networks, but bro
 ## Operator lesson
 
 When auditing admin or monitoring products, test from three positions: unauthenticated network client, malicious webpage in an authenticated user's browser, and low-privileged authenticated user. Many “internal-only” data-boundary bugs appear only when those three views are combined.
+
+## December 2 follow-up: vulnerability-operator `/report/` unauthenticated directory listing (CVE-2026-64858 / [GHSA-6v6c-4cxg-cc93](https://github.com/advisories/GHSA-6v6c-4cxg-cc93), medium, vulnerability-operator)
+
+The vulnerability-operator's `/report/` HTTP endpoint mounts a raw `http.FileServer` over the reports directory (default `/reports`) with no authentication, authorization, or middleware. Any client that can reach the operator's HTTP port (default 8080) can list and download every JSON vulnerability report, disclosing CVE IDs, affected package names/versions, and container image identifiers for every workload scanned in the cluster.
+
+Operator rules:
+
+1. **`http.FileServer` is a directory-listing surface by default.** Go's standard file server enables directory listing; an attacker does not need to know report filenames in advance. Grep the operator source for `http.FileServer(` and check whether the handler is wrapped in auth middleware; an unwrapped `http.FileServer` on a sensitive directory is the finding.
+2. **Default-port exposure is the precondition.** The endpoint is reachable on the default port (8080) with no credential check; in a default Kubernetes cluster with no NetworkPolicies, every pod can reach every other pod, so any workload in the cluster satisfies this. Probe the operator's HTTP port with an unauthenticated client and check the directory listing.
+3. **The exposed reports are a prioritized map of exploitable weaknesses.** CVE IDs, affected package names/versions, and container image identifiers for every scanned workload are all in the response; the finding is the disclosure itself, not the specific CVEs.
+4. Validation boundary: disposable vulnerability-operator instance, marker-only reports you control; never capture real scan output or real CVE IDs.
