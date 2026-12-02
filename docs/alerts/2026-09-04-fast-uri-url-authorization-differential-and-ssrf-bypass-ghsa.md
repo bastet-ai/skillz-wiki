@@ -90,3 +90,9 @@ The remaining legs are availability-only: quadratic `normalize_path` on long com
 ---
 
 *Source: hourly offensive-security scan, 2026-09-04. All 4 fast-uri advisories tracked in the [source index](../notes/source-index.md).*
+
+## December 2 follow-up: Addressable `origin=` takes the host from the userinfo (GHSA-cwmp-x65r-27fv, CVE-2026-141538, low, `>= 2.4.0, <= 2.9.2`, fixed 2.10.0)
+
+`Addressable::URI#origin=` extracts the host from the assigned origin with a pattern that stops at the first `:`. When the assigned value contains userinfo with a colon, the host is taken from the userinfo instead of the authority. `Addressable::URI.parse` reads the same string correctly, so an application that validates with `parse` and assigns with `origin=` (or the reverse) checks one host and uses another. `origin=` also truncated IPv6 hosts (`[::1]` became `[`) and dropped the port when a path followed.
+
+Operator rule: any Ruby stack that validates a URI with `Addressable::URI.parse` and then assigns `origin=` (or vice versa) has a parse-vs-assign differential; test `origin = "http://user:pass@internal.example/"` and diff `#origin` against `#host`. The fix is to not pass untrusted values to `origin=`; parse with `Addressable::URI.parse` or `heuristic_parse` and assign `scheme`, `host` and `port` individually, or reject origins containing `@`.

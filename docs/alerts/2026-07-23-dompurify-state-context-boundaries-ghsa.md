@@ -222,3 +222,18 @@ Three more legs, same thesis (state/lifecycle and parser-context, not the allow-
   - Rule: mode-dependent normalization is mode-dependent *guarding*, every lowercase/string comparison inside a sanitizer is a candidate wherever a parser mode preserves case or namespaces. Replay the page's fix-history case-variant corpus with `PARSER_MEDIA_TYPE` flipped and camelCase attribute allowlists.
 
 Validation harness: own disposable page + pinned 3.4.16 vs 3.4.17 controls, inert `alert(document.domain)`-class markers only; for the shadow-root leg the sink is your own downstream template evaluator fed `shadowRoot.textContent`.
+
+## December 2 follow-up: Bootstrap 6 Toggler and Datepicker data-API sinks (GHSA-pj28-6c95-2682, GHSA-hhp5-vh47-5858; medium, Bootstrap 6 line, 6.0.0-alpha.1 and main)
+
+Two Bootstrap 6 plugins turn sanitizer-approved `data-*` attributes into executable inline event handlers, because DOMPurify preserves `data-*` in its default configuration.
+
+- **Toggler** ([GHSA-pj28-6c95-2682](https://github.com/advisories/GHSA-pj28-6c95-2682)): the Toggler plugin rejects only the attribute name `id` and then calls `setAttribute(attribute, value)` for any other attribute named by `data-bs-attribute`, with the value taken from `data-bs-value`. An application that renders sanitized untrusted HTML keeps `data-bs-*` attributes, so a button carrying `data-bs-toggle="toggler" data-bs-attribute="onclick" data-bs-value="<js>"` passes the sanitizer with no executable attribute. When a victim clicks the button, the Toggler data API writes the attacker's string into an inline `onclick` handler, and the browser runs it on the application's own origin.
+- **Datepicker** ([GHSA-hhp5-vh47-5858](https://github.com/advisories/GHSA-hhp5-vh47-5858)): the Datepicker plugin is documented to take any Vanilla Calendar Pro setting through the data attribute `data-bs-vcp-options`, holding a JSON object. Bootstrap's data API JSON-decodes that attribute, and the Datepicker spreads the decoded object straight into Vanilla Calendar Pro, which renders its `layouts` option with `innerHTML` under an identity default sanitizer. A single input carrying `data-bs-toggle="datepicker"` and a JSON `layouts.default` passes the sanitizer with no executable attribute, and the browser runs the attacker's script the moment a victim focuses that input.
+
+Operator rules:
+
+1. **Data-attribute sinks are a separate class from attribute-value sinks.** DOMPurify's default config preserves `data-*`, so any Bootstrap 6 plugin that reads `data-bs-*` attributes and writes into an executable context (inline event handler, innerHTML) is a stored-XSS surface. The grep is `data-bs-attribute` / `data-bs-value` / `data-bs-vcp-options` in the Bootstrap bundle.
+2. **The interaction is a click or focus, not a render.** The payload is inert until the victim interacts; the test battery is: submit the payload, verify the rendered element has no executable attribute, then click/focus and check the marker fires. Negative control: a Bootstrap 5.3.8 page (no Toggler/Datepicker) does not fire.
+3. **The fix is in v6 alpha.2; the current stable default (5.3.8) is unaffected.** Test the exact Bootstrap version and bundle; do not assume the plugin is present.
+
+Sibling genealogy: this page's IN_PLACE/shadow-root/XHTML-mode legs (state/lifecycle and parser-context), the Sept 22 sanitize-then-rewrite page, and the Oct 8 svg-sanitize parser-differential leg. The sentence stays: the sanitizer's allow-list is not the boundary; the downstream consumer's data-attribute contract is.
