@@ -69,3 +69,11 @@ These advisories are useful for operators because they expose reusable TYPO3 ext
 - Lead with the concrete boundary: **backend indexer path to file read**, **OOXML entity to index/callback**, **table configuration to internal record exposure**, **crawler response header to PHP deserialization**, **frontend cookie to persistent element unserialize**, **custom helper API to SQL construction**, or **registration/profile fields to privileged frontend group assignment**.
 - Include extension version, TYPO3 role, plugin/indexer configuration, route or scheduler path, exact canary, and a fixed-version or permission-denied negative control.
 - Keep artifacts synthetic: marker files, owned callback domains, lab records, harmless cookies, and redacted logs.
+
+## December 2 follow-up: TYPO3 Lowlevel Scheduler, the scheduler grants unauthorized configuration changes to any backend administrator ([GHSA-8jw7-8qw5-gqr3 / CVE-2026-85400](https://github.com/advisories/GHSA-8jw7-8qw5-gqr3), high, TYPO3 < 14.3.7)
+
+Backend administrators without system maintainer privileges could schedule any of the `configuration:remove`, `configuration:set`, and `configuration:show` commands. This allowed them to modify arbitrary system configuration, which is normally limited to system maintainers, and to gain system maintainer privileges or cause a denial of service. Exploiting this vulnerability requires an administrator-level backend user account.
+
+Durable axis for this page's scheduler/configuration boundary: **the scheduler is a privileged-action surface that must be role-checked independently of the command it runs.** The scheduler does not check whether the caller is allowed to run the configured command; it only checks that the caller can schedule a task. For any scheduler that accepts a command string: (1) enumerate the commands the scheduler accepts; (2) check whether the scheduler validates the caller's role against the command's required privilege level; (3) check whether the scheduled command itself re-checks the caller's role (it does not in TYPO3's case). The fix (14.3.7) restricts the scheduler to system maintainers for `configuration:*` commands.
+
+Validation boundary: disposable TYPO3 lab, a backend administrator account without system maintainer privileges, synthetic configuration keys; never modify production configuration.
