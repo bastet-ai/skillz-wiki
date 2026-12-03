@@ -326,3 +326,16 @@ Operator rules:
 3. **Zero-size entries queue without bound.** A crafted archive with many zero-size entries can accumulate unbounded queue state; test with a large number of zero-size entries and confirm the queue is bounded or the process survives.
 
 Sibling genealogy: this page's Nov 26 torchvision/lastversion/JAL cluster, the qbee prefix check (Nov 16), the GNOME Epiphany libarchive defaults (Nov 27), the busybox tar deferred-link escape (Oct 9), and the first two December 2 node-tar waves (lexical linkpath checks vs kernel resolution; PAX framing and metadata-body smuggling). The sentence stays: containment is a property of the extractor call, not the archive format.
+
+## December 3 follow-up: termux-sync restore extracts into the parent of the backup root, not the root itself (GHSA-x9x8-xcv7-5x5g / CVE-2026-141553, medium, 1.3.6)
+
+`termux-sync restore` extracts each archive into the **parent** of the directory that archive is supposed to hold. The containment check then compares members against that wider directory, so an archive declared as `usr_etc` or `usr_lib` can write anywhere under `$PREFIX`, including `$PREFIX/bin`. This is a residual gap in the fix for GHSA-259w-wmqg-fp76 / CVE-2026-86046: the guards that advisory added all work, but the choice of destination they are checked against is wrong.
+
+Operator rules:
+
+1. **The containment check is only as strong as the destination it compares against.** A guard that validates members against `$PREFIX` (the parent) instead of `$PREFIX/etc` (the intended root) passes every member that stays under `$PREFIX`, including `bin/sh`. Test the destination, not just the guard.
+2. **The `home` variant is weaker.** A `home` archive legitimately overwrites `$HOME/.bashrc`, which already gives code execution at the next login shell, so the escape adds less there. The claim to keep is the `usr_etc` and `usr_lib` one: an attacker can ship a manifest that declares only `usr_etc`, with no `home` archive and nothing touching `$HOME`, and still take `$PREFIX/bin`. The victim consented to restoring configuration.
+3. **`usr_lib` is in `BACKUP_ITEMS` but never produced.** `cmd_backup` only ever produces `home` and `usr_etc` archives (`:1394-1397`). A manifest containing a `usr_lib` key is therefore always forged, and it is accepted anyway. Enumerate the manifest keys the target accepts, then check each against the archives the backup actually produces.
+4. **Fingerprint the backup format.** The fix (1.3.7) requires every archive member to start with the folder name the backup would have produced (`etc`, `lib`, `home`). State the version and the manifest shape in the report.
+
+Sibling genealogy: this page's Nov 26 torchvision/lastversion/JAL cluster, the qbee prefix check (Nov 16), the GNOME Epiphany libarchive defaults (Nov 27), the busybox tar deferred-link escape (Oct 9), and the December 2 node-tar waves. The sentence stays: containment is a property of the extractor call, not the archive format.

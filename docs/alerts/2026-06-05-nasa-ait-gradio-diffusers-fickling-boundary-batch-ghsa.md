@@ -142,3 +142,14 @@ Operator notes:
 - free5GC NRF source: <https://github.com/free5gc/nrf>
 - JupyterHub LTI Authenticator advisories/source: <https://github.com/jupyterhub/ltiauthenticator/security/advisories> and <https://github.com/jupyterhub/ltiauthenticator>
 - Django security releases: <https://docs.djangoproject.com/en/dev/releases/security/>
+
+## December 3 follow-up: Fickling `_posixsubprocess`, `site`, and `atexit` missing from `UNSAFE_IMPORTS` (GHSA-m6fh-58r7-x697 / CVE-2026-14534, high, 0.1.10)
+
+Trail of Bits Fickling's `check_safety()` returns `LIKELY_SAFE` with zero findings on payloads that call `_posixsubprocess.fork_exec`, `site.execsitecustomize`, or `atexit._run_exitfuncs`. The fix adds the three modules to the denylist (commit e8408615b63adf034f891f653692ab9b51f0f5af). Same root cause as CVE-2026-22607 / GHSA-5cxw-w2xg-2m8h: a stdlib module that is not in `UNSAFE_IMPORTS` and not in `likely_safe_imports` is invisible to the check.
+
+Operator rules:
+
+1. **The denylist is the attack surface.** Any Fickling-based pickle triage that treats `LIKELY_SAFE` as an allow decision is missing every stdlib module not in `UNSAFE_IMPORTS`. Enumerate the modules the target's policy wrapper allows, then check each against the stdlib's script-bearing entry points (`fork_exec`, `execsitecustomize`, `_run_exitfuncs`, `eval`, `exec`, `subprocess`, `os.system`).
+2. **`_posixsubprocess.fork_exec` is the sharpest leg.** It is a C-level process spawner; a pickle that calls it spawns an arbitrary child process. `site.execsitecustomize` executes arbitrary site customization code at interpreter startup. `atexit._run_exitfuncs` triggers all registered atexit callbacks. All three return `LIKELY_SAFE` with 0 findings on 0.1.10.
+3. **Fingerprint the Fickling version.** The fix is in the commit above; the vulnerable version is 0.1.10. State the version and the denylist size in the report.
+4. **Sibling genealogy:** this page's original Fickling canary (GHSA-r7v6-mfhq-g3m2 / CVE-2025-67748), the CVE-2026-22607 / GHSA-5cxw-w2xg-2m8h leg, and the December 2 HyperText Mischief methodology page. The sentence stays: a scanner that classifies a pickle as safe is only as safe as its denylist is complete.

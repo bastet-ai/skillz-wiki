@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**lxml_html_clean `safe_attrs_only=False` keeps `javascript:` in `srcdoc` and SVG animation values, and `comments=False` keeps a comment that closes `<noscript>` (GHSA-5gvf-7wqf-r4cv, GHSA-vfhw-gfwp-vxfj, medium, lxml_html_clean 0.4.6)**](alerts/2026-07-08-integration-deploy-mcp-boundaries-ghsa.md)
 - [**Langflow MCP tool-interface admin-check-after-build, Host-header internal-client SSRF, and query-string credential log leak (GHSA-mhqr-6rm2-mjgp, GHSA-mh7g-pmw7-65vw, GHSA-8vgg-2v64-cxf3, GHSA-xgjh-p64m-9p4r, high/medium, Langflow 1.0.0-1.13.0)**](alerts/2026-06-19-langflow-mailpit-outerbase-miniflux-render-boundaries-ghsa.md)
 - [**Rack multipart boundary extraction is a substring match, not a parameter parse: `boundary=` inside another parameter's value, quoted-boundary truncation at `,`/`;`, and whitespace-in-boundary all bypass WAF/proxy inspection (GHSA-r243-pfwh-7rpx, CVE-2026-142594, low, all supported versions)**](alerts/2026-05-13-parser-resource-http-and-rack-boundary-batch-ghsa.md)
 - [**Rack multipart CRLF in Content-ID-derived parameter names: folded Content-ID fallback branch left unfolded, raw CRLF reaches the params hash (GHSA-frgv-948x-h96g, CVE-2026-142590, medium, Rack 3.1.16+/3.2 and 2.2)**](alerts/2026-05-13-parser-resource-http-and-rack-boundary-batch-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**JWTKit verification-order wave: unauthenticated header DoS, payload-controlled X.509 validation time, and missing aud validation in Apple/Google/Microsoft ID tokens (CVE-2026-142550, CVE-2026-142549, CVE-2026-142551, high/medium)**](alerts/2026-07-28-registry-provenance-jwt-purpose-boundaries-ghsa.md)
 - [**Convex Auth sign-in rate limiting bypass: verification-code brute force, no rate limit on Email/Phone OTP (CVE-2026-141544, high, Convex Auth < 0.0.95)**](alerts/2026-09-16-zitadel-keycloak-nezha-identity-provider-authority-boundaries-ghsa.md)
 - [**BBOT github_workflows path-containment bypass: crafted CODE_REPOSITORY URL writes outside the configured output dir (CVE-2026-14967, low, BBOT >= 2.3.1 < 3.0.0)**](alerts/2026-06-18-agent-proxy-k8s-and-render-boundary-batch-ghsa.md)
-- [**vulnerability-operator /report/ unauthenticated directory listing: raw http.FileServer over the reports dir exposes every CVE/package/image (CVE-2026-64858, medium)**](alerts/2026-05-04-openc3-dgraph-glances-data-boundary-batch-ghsa.md)
