@@ -42,3 +42,17 @@ The safer pattern builds the query from explicit fields, for example `Model.find
 - [GitHub Advisory GHSA-wpg9-53fq-2r8h](https://github.com/advisories/GHSA-wpg9-53fq-2r8h)
 - [Mongoose `sanitizeFilter` documentation](https://mongoosejs.com/docs/api/mongoose.html#Mongoose.prototype.sanitizeFilter())
 - [Original Mongoose sanitizeFilter background](https://thecodebarbarian.com/whats-new-in-mongoose-6-sanitizefilter.html)
+
+## December 3 follow-up: Mongoose plain objects with a forged `_bsontype` bypass ObjectId and String casting (GHSA-rxm2-55pg-68q6 / CVE-2026-142608, low)
+
+From 6.3.5-6.13.12, Mongoose 6 decides whether a value is a BSON type by checking only its `_bsontype` property. A plain object such as `{"_bsontype":"ObjectID","id":""}` therefore passes the ObjectId cast. bson 4.x then writes no id bytes but still advances 12 bytes in its serialization buffer, so the value sent to MongoDB is whatever the previous command left at that offset. Request bodies, cookies and Express 4 query strings can all produce such an object. `sanitizeFilter` doesn't catch it because it has no `$` keys.
+
+Three problems result:
+
+1. **Queries by id replay another request's id.** `findById(forged)` sends the `_id` from the last command with the same layout, such as another request's `findById` on the same collection. Likewise, `findByIdAndDelete(forged)` and `findByIdAndUpdate(forged)` act on the document another request just modified with `findOneAndUpdate`. This works with `sanitizeFilter` on.
+2. **Stored ObjectIds leak command bytes.** `create()`, `$set` and other writes store 12 bytes of earlier commands, such as filter values and updated fields. Anyone who can read the stored document can recover the bytes of the previous command.
+3. **String casting is bypassed the same way.** A plain object with `{"_bsontype":"String","value":"..."}` passes the String cast and the value is written as-is.
+
+Durable axis for this page's NoSQL-boundary family: **the `_bsontype` property is a trust boundary that is not validated against the actual BSON structure.** The fix (6.13.13) checks the actual BSON structure, not just the `_bsontype` property. Audit rule: on any Mongoose app that accepts `_bsontype`-shaped objects from request bodies, cookies, or query strings, test the forged-`_bsontype` shape and confirm the query/write does not replay or leak bytes from a previous command. The decision table is: `_bsontype` present + actual BSON structure absent = plain object passes (vulnerable); `_bsontype` present + actual BSON structure present = correct cast (correct).
+
+Validation boundary: lab Mongoose app, synthetic ObjectId; never read production data.

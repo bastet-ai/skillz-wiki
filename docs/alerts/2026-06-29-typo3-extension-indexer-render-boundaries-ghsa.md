@@ -77,3 +77,11 @@ Backend administrators without system maintainer privileges could schedule any o
 Durable axis for this page's scheduler/configuration boundary: **the scheduler is a privileged-action surface that must be role-checked independently of the command it runs.** The scheduler does not check whether the caller is allowed to run the configured command; it only checks that the caller can schedule a task. For any scheduler that accepts a command string: (1) enumerate the commands the scheduler accepts; (2) check whether the scheduler validates the caller's role against the command's required privilege level; (3) check whether the scheduled command itself re-checks the caller's role (it does not in TYPO3's case). The fix (14.3.7) restricts the scheduler to system maintainers for `configuration:*` commands.
 
 Validation boundary: disposable TYPO3 lab, a backend administrator account without system maintainer privileges, synthetic configuration keys; never modify production configuration.
+
+## December 3 follow-up: TYPO3 localization wizard AJAX routes skip authorization (GHSA-x5pg-547h-6r2p / CVE-2026-77132, medium)
+
+Several AJAX routes used for the backend localization wizard failed to perform authorization checks. This allowed authenticated, low-privileged backend users to access information about records and content elements that fall outside of their permitted range. Exploiting this vulnerability requires a low-privileged backend user account.
+
+Durable axis for this page's backend-route family: **the localization wizard is a privileged-action surface that must be role-checked independently of the route it serves.** The wizard routes (`/wizard/localization/...` or similar) are reachable by low-privileged backend users and return content that should be restricted to higher-privileged roles. Audit rule: enumerate all AJAX routes in the localization wizard (and any other wizard/wizard-like backend feature) and check whether each route performs its own authorization check or relies on the parent route's gate. The fix (14.3.7) restricts the wizard routes to the appropriate role.
+
+Validation boundary: disposable TYPO3 lab, a low-privileged backend user account, synthetic records and content elements; never modify production data.

@@ -153,3 +153,11 @@ Operator rules:
 2. **`_posixsubprocess.fork_exec` is the sharpest leg.** It is a C-level process spawner; a pickle that calls it spawns an arbitrary child process. `site.execsitecustomize` executes arbitrary site customization code at interpreter startup. `atexit._run_exitfuncs` triggers all registered atexit callbacks. All three return `LIKELY_SAFE` with 0 findings on 0.1.10.
 3. **Fingerprint the Fickling version.** The fix is in the commit above; the vulnerable version is 0.1.10. State the version and the denylist size in the report.
 4. **Sibling genealogy:** this page's original Fickling canary (GHSA-r7v6-mfhq-g3m2 / CVE-2025-67748), the CVE-2026-22607 / GHSA-5cxw-w2xg-2m8h leg, and the December 2 HyperText Mischief methodology page. The sentence stays: a scanner that classifies a pickle as safe is only as safe as its denylist is complete.
+
+## December 3 follow-up: Fickling `MLAllowlist` analysis misses non-allowlisted imports when run after another pass (GHSA-cffv-grgg-g429 / CVE-2026-14535, high)
+
+The `MLAllowlist` analysis pass in Fickling fails to flag non-allowlisted imports when it is run **after** another pass within the same analysis context. `UnsafeImportsML.analyze()` unconditionally calls `context.shorten_code(node)` on every import, even ones it doesn't flag. `MLAllowlist.analyze()` then sees `already_reported=True` and skips its allowlist check entirely. `MLAllowlist` is dead code for all imports for the shared-context/pass-order qualification; but a fresh independent pass can report the import.
+
+Durable axis for this page's Fickling family: **the analyzer pass order is a trust boundary.** The fix (commit 41ce7cb01edd97072994039574a2301ebb3f463d) makes `MLAllowlist` functional again, and opt-in as originally intended. Audit rule: on any Fickling-based pickle triage that runs multiple analyzer passes in the same context, check whether `MLAllowlist` is the first pass or a later pass. If later, the allowlist check is skipped for all imports. The decision table is: `MLAllowlist` first pass = allowlist check runs (correct); `MLAllowlist` after another pass = allowlist check skipped (vulnerable).
+
+Validation boundary: lab Fickling app, synthetic pickle; never scan production pickles.
