@@ -143,3 +143,23 @@ Operator rules:
 1. **Export paths are a separate authorization surface from the UI.** The grep is the CSV export path in `userforms` (the export/report endpoint); the fix is to filter the export to files the exporting user may view. Battery: export a form with a mix of public and restricted uploads, then confirm the restricted file appears in the export for a user who should not see it.
 2. **Sibling genealogy:** same module, same release band (6.4.9), same export-vs-view authorization drift class as the email-subject template injection above.
 3. **Validation boundary:** lab Silverstripe instance, synthetic form, marker-only canary; never validate production data.
+
+## December 3 23:1xZ follow-up: silverstripe/userforms cross-site scripting through uploaded XML-based files (GHSA-xp2r-69xx-wgx3 / CVE-2026-91111, medium, silverstripe/userforms < 6.4.9)
+
+A file containing script could be uploaded through a user-defined form file-upload field under an XML-based file extension. The file was served inline, so the script ran in the browser of a CMS user who opened the uploaded file.
+
+Operator rules:
+
+1. **XML-based upload extensions are inline-served.** Grep the userforms upload-serving path for the content-type and `Content-Disposition` header; the fix is to serve the file with a non-executable content type or `Content-Disposition: attachment`. Battery: upload an XML-based file (`.xml`, `.svg`, `.xhtml`, `.rss`, `.atom`) containing a `<script>` tag and confirm it executes in the browser of the CMS user who opens the file.
+2. **Sibling genealogy:** same module, same release band (6.4.9), same inline-served-upload class as the CSV-export and email-subject legs above.
+3. **Validation boundary:** lab Silverstripe instance, synthetic form, marker-only canary; never validate production data.
+
+## December 3 23:1xZ follow-up: silverstripe/framework stored cross-site scripting through control bytes in URL schemes (GHSA-m5w3-5gq7-2crg / CVE-2026-91110, medium, silverstripe/framework)
+
+The HTML sanitiser did not remove `javascript:` URLs preceded by certain control bytes. A CMS author could store content that runs JavaScript in the browser of another user who views it.
+
+Operator rules:
+
+1. **Control bytes in URL schemes bypass scheme-only sanitisers.** Grep the sanitiser's URL-scheme check for the exact byte-level comparison; the fix is to strip leading control bytes before matching the scheme. Battery: store a URL with leading control bytes (e.g. `\x01javascript:alert(1)` or `\x09javascript:alert(1)`) and confirm the script fires.
+2. **Sibling genealogy:** same module, same release band (6.4.9), same sanitiser-scheme-battery class as the August 27 data-URI legs above.
+3. **Validation boundary:** lab Silverstripe instance, synthetic content, marker-only canary; never validate production data.

@@ -187,3 +187,23 @@ A 12-advisory Laravel wave (fixed 12.72.0/13.43.0 and later) exposes the same fa
 Tracked no-publish: unbounded `$ref` chain DoS ([GHSA-cgwv-q695-mj8g / CVE-2026-142623](https://github.com/advisories/GHSA-cgwv-q695-mj8g), medium, DoS class), email validation oversized Unicode domain DoS ([GHSA-cvfq-f547-rv2g / CVE-2026-142625](https://github.com/advisories/GHSA-cvfq-f547-rv2g), medium, DoS class).
 
 Validation boundary: lab Laravel app, synthetic validation/Blade/signed-URL/PostgreSQL-JSON-path canaries, marker-only evidence; never validate production data.
+
+## December 3 23:1xZ follow-up: Laravel broadcasting JSONP auth-token leak (GHSA-ww2c-pqp9-rvrq / CVE-2026-142622, low, Laravel)
+
+The Pusher and Reverb broadcasters answered `/broadcasting/auth` with a JSONP response when a `callback` parameter was present. The endpoint also accepts GET requests without CSRF protection. A malicious page could load the endpoint as a script and read the channel auth token of a logged-in user. With that token, an attacker could subscribe to the user's private and presence channels and receive their events. With the default `SameSite=Lax` session cookie, the attacker's page has to be on a subdomain of the same site; applications using `SameSite=None` could be attacked from any domain.
+
+Operator rules:
+
+1. **JSONP callback parameter is a cross-origin read primitive.** Grep the broadcasting auth route for `callback` handling; the fix is to disable JSONP by default (`jsonp` broadcasting config option). Battery: request `/broadcasting/auth?callback=alert(document.domain)` from a subdomain or any origin (SameSite=None) and confirm the token is echoed inside the callback.
+2. **SameSite=Lax still allows subdomain attack.** The cookie is sent on same-site subdomain requests, so a compromised or attacker-controlled subdomain of the target site is enough. Check the `SameSite` attribute on the session cookie and the `Access-Control-Allow-Origin` on the broadcasting endpoint.
+3. **Validation boundary:** lab Laravel app with Pusher/Reverb broadcasting, synthetic channel subscription, marker-only canary; never validate production data.
+
+## December 3 23:1xZ follow-up: Laravel fluent Rule::exists()/unique() where() values parsed as reserved predicates (GHSA-ch34-gjmh-c4hp / CVE-2026-142637, medium, Laravel)
+
+When `Rule::exists()` or `Rule::unique()` is scoped with the fluent `where()` method, the condition is serialized into the string rule format and parsed again. A scalar value of `NULL`, `NOT_NULL`, or one starting with `!` could be evaluated as an IS NULL, IS NOT NULL, or not-equal predicate instead of a literal comparison. If an attacker can influence a scope value, such as a tenant key, and the application relies on the rule to verify ownership of a referenced record, the validation can accept records from other scopes. For `unique`, the scope can be widened. Applications that use independent authorization checks or closure-based `where()` conditions are not affected in the same way.
+
+Operator rules:
+
+1. **Fluent where() values are re-parsed, not compared literally.** Grep the fluent `where()` implementation on `Rule::exists()`/`Rule::unique()`; the fix is to read conditions from the rule object so `where()` values are compared literally. Battery: submit a scope value of `NULL`, `NOT_NULL`, or `!x` and confirm the rule fires.
+2. **Tenant-key scope is the highest-value case.** If the app scopes `exists`/`unique` by a tenant key and the tenant key is attacker-influenced, the rule can accept records from other tenants. Decision table: scalar scope value `NULL`/`NOT_NULL`/`!`-prefixed = predicate mis-parse (vulnerable); closure-based where = correct.
+3. **Validation boundary:** lab Laravel app, synthetic tenant-scoped `exists`/`unique` rule, marker-only canary; never validate production data.
