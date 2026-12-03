@@ -237,3 +237,13 @@ Operator rules:
 3. **The fix is in v6 alpha.2; the current stable default (5.3.8) is unaffected.** Test the exact Bootstrap version and bundle; do not assume the plugin is present.
 
 Sibling genealogy: this page's IN_PLACE/shadow-root/XHTML-mode legs (state/lifecycle and parser-context), the Sept 22 sanitize-then-rewrite page, and the Oct 8 svg-sanitize parser-differential leg. The sentence stays: the sanitizer's allow-list is not the boundary; the downstream consumer's data-attribute contract is.
+
+## December 3 follow-up: DOMPurify SAFE_FOR_TEMPLATES bypass, template expressions reassemble when sanitized output is reparsed (GHSA-qm7q-q8h9-jg8q / CVE-2026-140391, medium, DOMPurify 3.4.17)
+
+With `SAFE_FOR_TEMPLATES: true`, DOMPurify 3.4.17 returns strings that contain no `{{` or `}}`, but which turn into a live `{{…}}` expression as soon as the string is assigned to `innerHTML`. A template engine that then compiles that DOM (verified with Vue 3 in-DOM templates and AngularJS 1.8.3) evaluates the attacker's expression, giving arbitrary JavaScript execution. The attacker controls only the markup passed to `sanitize()`. The only configuration required is `SAFE_FOR_TEMPLATES: true`, which is a protective option, and the application uses it for its documented purpose. Two independent variants: (1) nested `<form>` collapses on reparse, the three text fragments merge into one text node; (2) orphaned end tags reassemble the expression. Both reproduce on Chromium 156, Firefox 157 and WebKit 27.2.
+
+Operator rules:
+
+1. **SAFE_FOR_TEMPLATES is a single-pass string-matching guard, not a reparse-safe invariant.** The per-text-node strip and the post-walk string scrub both match `{{`/`}}` literally; neither accounts for how the returned string is parsed a second time by the consumer. The battery: split the expression across a removal boundary (nested `<form>`, orphaned end tags, disallowed elements) inside the sanitized output, then assign the result to `innerHTML` and check the marker fires.
+2. **The fix is in 3.4.18; the current stable default (3.4.17) is unaffected.** Test the exact DOMPurify version and the downstream template engine; do not assume the guard is effective.
+3. **Sibling genealogy:** this is the reparse-boundary sibling of the shadow-root leg (split expressions survive in attached shadow roots) and the IN_PLACE hook-detached-subtree leg. The sentence stays: the sanitizer's allow-list is not the boundary; the downstream consumer's reparse is.

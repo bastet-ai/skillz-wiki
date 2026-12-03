@@ -479,3 +479,25 @@ Operator rules:
 2. **Code-length is the entropy budget.** The advisory's own exposure statement is "short numeric codes (fewer than 8 digits) are reachable by brute force." Audit the code-generation function for the digit count and charset; a 6-digit numeric code is 1e6 guesses, a 4-digit code is 1e4. Report the code length and the observed attempt budget, not just "no rate limit."
 3. **Probe shape on your own lab account:** script {request code, guess 1..N, re-request, repeat} on a disposable Convex Auth instance; 5 minutes of requests distinguishes the designs. Never drive OTP guessing against a production admin.
 4. Validation boundary: your own lab Convex Auth instance, disposable accounts, marker-only email/phone addresses you control; never capture real tokens.
+
+## December 3 follow-up: Fider multi-tenant verification-key bypass enables cross-tenant account takeover (GHSA-vxjw-gv4f-vq58 / CVE-2026-65840, critical, Fider < 0.40.0)
+
+In multi-tenant mode (`HOST_MODE=multi`), an attacker can use an email verification key issued by Tenant A to authenticate as the same email address on Tenant B. This completely bypasses tenant isolation and allows unauthorized account takeover across tenants. Single-host deployments (`HOST_MODE=single`, the default) are NOT affected.
+
+The `getVerificationByKey` function queries the `email_verifications` table without filtering by `tenant_id`:
+
+```sql
+-- Vulnerable query (line 133)
+SELECT id, email, name, key, created_at, verified_at, expires_at, kind, user_id, attempts
+FROM email_verifications
+WHERE key = $1 AND kind = $2
+LIMIT 1
+```
+
+The table's unique index is `(tenant_id, key)` — the same key can theoretically exist across tenants. Without the `tenant_id` filter, the query returns the first matching row regardless of tenant. Sibling queries in the same file correctly scope by `tenant_id`, making this a clear regression from the established secure pattern.
+
+Operator rules:
+
+1. **The link decision must consume the tenant scope.** The grep is `getVerificationByKey` in `app/services/sqlstore/postgres/tenant.go`; the fix is to add `tenant_id = $1` to the WHERE clause. Battery: register on Tenant A, request a sign-in email, extract the verification key from the email, then visit Tenant B's sign-in/verify endpoint with the same key; confirm the attacker is authenticated on Tenant B.
+2. **The attack is unauthenticated and requires only an account on any tenant.** The attacker needs an account on Tenant A (zero special privilege), then the key from Tenant A's email, then Tenant B's verify endpoint. If the attacker's email already exists as an administrator on Tenant B, the attacker gets full administrative access; if not, a new account is silently created under the attacker's email.
+3. **Validation boundary:** lab Fider instance, two disposable tenants, marker-only canary; never validate production data.

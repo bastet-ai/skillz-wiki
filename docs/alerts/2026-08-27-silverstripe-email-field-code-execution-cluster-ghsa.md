@@ -113,3 +113,23 @@ Operator rules from this wave:
 3. **Type-swap is a privilege boundary.** `ClassName` as a writable field lets an editor of class A mutate the row into class B, skipping B's permission checks entirely. Sweep every update endpoint for class/type/kind discriminator fields and diff the authorization applied on create vs on update (see the Directus share-update leg on the Sept 21 precedence page, same day, same rule).
 4. **Deny-list HTML sanitisers need a scheme battery, not a tag battery.** The missing cases were `data:` URIs with SVG/XHTML/XML media types, i.e. the sanitizer matched tag names while browsers re-parse embedded markup. Battery: `data:image/svg+xml`, `data:image/svg+xml;base64`, `data:text/html`, `data:application/xhtml+xml`, `data:application/xml`, uppercase/mixed-case media types, whitespace/tab-split schemes (the Sept 21 SPIP-style absent/odd-branch probe applies to the strip rules too).
 5. Validation: throwaway CMS author + isolated lab install, marker-only proofs (canary file, no-payload object construction), never run `dev/build` or write real content on a customer site; compare 6.2.12 vs 6.2.13 side by side for the dev-task leg.
+
+## December 3 follow-up: silverstripe/userforms server-side template injection in email subjects (GHSA-8f3c-h6mw-83ch / CVE-2026-88991, high, silverstripe/userforms < 6.4.9)
+
+The email subject of a user-defined form email recipient was rendered as a template when the form was submitted. A CMS author who can edit user defined forms could use template code in this field to run code on the server. The fix is in SS-2026-001.
+
+Operator rules:
+
+1. **Email subject fields are a server-side evaluation sink.** The grep is the email-subject rendering path in `userforms` (the `EmailSubject` or equivalent field); the fix is to render the subject as escaped text, not a template. Battery: submit a form with a template expression in the subject field (`{$SomeObject->someMethod()}` or the framework's equivalent) and confirm the marker fires.
+2. **Sibling genealogy:** this is the same pattern as the August 27 email-field cluster (subject/template fields treated as trusted server-side markup). The fix is in the same SS-2026-001 release.
+3. **Validation boundary:** lab Silverstripe instance, synthetic form, marker-only canary; never validate production data.
+
+## December 3 follow-up: symbiote/silverstripe-advancedworkflow server-side code execution through Notify Users email templates (GHSA-32cf-mp5x-gv7j / CVE-2026-88990, high, symbiote/silverstripe-advancedworkflow < 6.4.5)
+
+The email template of an advanced workflow "Notify Users" action was rendered as a template when the action ran. A CMS user who can edit workflow definitions could use template code in this field to run code on the server. The fix is in SS-2026-002.
+
+Operator rules:
+
+1. **Workflow email-template fields are a server-side evaluation sink.** The grep is the "Notify Users" action's email-template rendering path; the fix is to render the template as escaped text. Battery: submit a workflow with a template expression in the email-template field and confirm the marker fires.
+2. **Sibling genealogy:** this is the same pattern as the August 27 email-field cluster (subject/template fields treated as trusted server-side markup). The fix is in the same SS-2026-002 release.
+3. **Validation boundary:** lab Silverstripe instance, synthetic workflow, marker-only canary; never validate production data.
