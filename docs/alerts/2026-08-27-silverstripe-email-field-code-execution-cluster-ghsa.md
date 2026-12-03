@@ -133,3 +133,13 @@ Operator rules:
 1. **Workflow email-template fields are a server-side evaluation sink.** The grep is the "Notify Users" action's email-template rendering path; the fix is to render the template as escaped text. Battery: submit a workflow with a template expression in the email-template field and confirm the marker fires.
 2. **Sibling genealogy:** this is the same pattern as the August 27 email-field cluster (subject/template fields treated as trusted server-side markup). The fix is in the same SS-2026-002 release.
 3. **Validation boundary:** lab Silverstripe instance, synthetic workflow, marker-only canary; never validate production data.
+
+## December 3 follow-up: silverstripe/userforms restricted uploaded files exposed through CSV export (GHSA-c7hh-3mcg-3rjx / CVE-2026-88992, medium, silverstripe/userforms < 6.4.9)
+
+Exporting user-defined form submissions to CSV gave the exporting user access to uploaded files that they did not have permission to view. The export path does not re-check per-file visibility against the exporting user's permissions.
+
+Operator rules:
+
+1. **Export paths are a separate authorization surface from the UI.** The grep is the CSV export path in `userforms` (the export/report endpoint); the fix is to filter the export to files the exporting user may view. Battery: export a form with a mix of public and restricted uploads, then confirm the restricted file appears in the export for a user who should not see it.
+2. **Sibling genealogy:** same module, same release band (6.4.9), same export-vs-view authorization drift class as the email-subject template injection above.
+3. **Validation boundary:** lab Silverstripe instance, synthetic form, marker-only canary; never validate production data.
