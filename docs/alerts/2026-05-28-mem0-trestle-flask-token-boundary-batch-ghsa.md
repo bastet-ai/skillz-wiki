@@ -132,3 +132,9 @@ Reporting heuristic: strong reports prove the three-part chain: **affected Flask
 - [compliance-trestle remote-fetch SSRF advisory (`GHSA-w76h-q7c6-jpjp`)](https://github.com/advisories/GHSA-w76h-q7c6-jpjp)
 - [Flask-HTTPAuth empty-token advisory (`GHSA-p44q-vqpr-4xmg`)](https://github.com/advisories/GHSA-p44q-vqpr-4xmg)
 - [mem0 Databricks vector-store SQL injection advisory (`GHSA-7587-9684-52r6`)](https://github.com/advisories/GHSA-7587-9684-52r6)
+
+## December 3 19:1xZ follow-up: mem0 server memory management API lacks authentication and authorization (GHSA-jfv9-68m5-gjjr / CVE-2026-31240, high)
+
+The mem0 1.0.0 server lacks authentication and authorization controls for its memory management API endpoints. Critical functions such as updating memory records (`PUT /memories/{memory_id}`) are exposed without any verification of the requester's identity or permissions. A remote attacker can exploit this by sending unauthenticated requests to modify, overwrite, or delete arbitrary memory records, leading to unauthorized data manipulation and potential data loss.
+
+Durable axis for this page's mem0 family: **the memory management API is a trust boundary, not just the vector-store backends.** The October 23 follow-up on this page documented the Databricks vector-store SQLi leg; this leg adds the API-level leg: the memory management API itself is unauthenticated, so any memory record the agent ingests is also writable by any remote client. Audit rule: on any mem0 deployment, confirm whether the memory management API endpoints (`PUT /memories/{memory_id}`, `GET /memories`, `DELETE /memories/{memory_id}`) require authentication. Decision table: unauthenticated API + memory record = writable (vulnerable); authenticated API + memory record = correct. Validation boundary: lab mem0 server, synthetic memory records, marker-only canary; never validate production data.
