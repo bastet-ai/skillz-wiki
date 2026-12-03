@@ -458,3 +458,16 @@ Operator rules:
 4. **Default-config controls.** The default `Cleaner()` is not affected by any of these; the findings require `safe_attrs_only=False` (and `comments=False` for the noscript leg). State the configuration in the report.
 
 Sibling genealogy: this page's `xlink:href` leg (GHSA-4jhm-jv67-739f), the earlier `</noscript` parser-difference leg (GHSA-5jfw-gq64-q45f), and the December 2 HyperText Mischief methodology page. The sentence stays: a sanitizer that strips `javascript:` from a known attribute list is only as safe as the attribute list is complete.
+
+#### December 3 follow-up: KiCad MCP Pro variant export tools write outside `KICAD_MCP_WORKSPACE_ROOT` ([GHSA-wfmg-598x-58c5](https://github.com/advisories/GHSA-wfmg-598x-58c5) / CVE-2026-141546, high, kicad-mcp-pro 4.20.0)
+
+The three variant export tools (`variant_export_bom`, `variant_export_schematic`, `variant_export_manufacturing_package`) build their output path by joining an unvalidated tool argument onto the output directory, so the write lands wherever that argument points. `KICAD_MCP_WORKSPACE_ROOT` does not contain it. Both `variant` and `output_name` work: `variant` has a suffix appended (`_bom.csv`, `_gerber`), while `output_name` has none, so with `output_name` the caller controls the entire final path component. The same class as GHSA-h93v-ccrj-58fw (fixed in 4.15.1) in a module that fix did not touch.
+
+Operator rules:
+
+1. **The workspace-root guard is per-module, not global.** The fix for GHSA-h93v-ccrj-58fw changed only `src/kicad_mcp/project/creation.py` and two test files, adding no shared guard, so the pattern survives in 4.20.0. Grep fingerprint: `resolve_within_project` or equivalent called in one module but not in sibling modules.
+2. **`output_name` is the full-path-control leg.** With `output_name`, the caller controls the entire final path component (no suffix appended). Battery: (1) `output_name='../../../../outside/pwned.pdf'`; (2) `output_name='/absolute/path/outside.pdf'`; (3) `variant='../../../../outside/victim'` (suffix appended, still escapes). The positive is a file written outside the workspace root.
+3. **Directory creation outside the root with no KiCad installed.** `variant_export_manufacturing_package` creates the output directory before the kicad-cli check, so a missing CLI does not prevent the write. Battery: (1) call the tool with a `variant` that escapes the root; (2) confirm the directory exists outside the root even when the tool raises `FileNotFoundError`.
+4. **The documented resolver and the tool's own `pcb_export_stats` both refuse the same strings.** The control is the documented resolver (`resolve_within_project`) and the tool's own `pcb_export_stats`, both of which refuse `../../../outside/control.csv` and `/work/outside/control.csv`. The export tools do not call either.
+
+Validation boundary: disposable MCP instance with a synthetic workspace root, marker files in scratch dirs, no real KiCad projects; never read host files or execute kicad-cli.

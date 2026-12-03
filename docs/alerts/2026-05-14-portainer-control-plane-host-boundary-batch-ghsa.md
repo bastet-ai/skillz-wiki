@@ -60,3 +60,21 @@ Replayable validation (lab only): a lab Portainer in the affected range, deliber
 - **Why authenticated still counts:** Portainer servers typically run in the management network, adjacent to the Docker socket, private registries, internal Git, and cloud credentials. A low-privilege Portainer user (CI token, delegated environment user) plus these four channels equals a management-network dialer.
 - Validation boundaries: lab Portainer with a disposable low-privilege user, owned canary callbacks and a synthetic link-local responder only; never probe real cloud metadata or third-party internal ranges.
 
+
+## December 3 follow-up: Moby unprivileged local users inject frames into encrypted Swarm overlay networks ([GHSA-6m9p-4h64-m6vh](https://github.com/advisories/GHSA-6m9p-4h64-m6vh) / CVE-2026-92542, medium, Docker Engine < 29.8.2)
+
+The firewall rules which mark VXLAN datagrams for encryption indiscriminately match both authentic VXLAN datagrams sent from the kernel and forged datagrams sent by user processes. Any packet sent from the host network namespace of a Linux Swarm node is encrypted with the overlay-network IPsec parameters which meets the following criteria:
+
+- UDP datagram
+- Destination port is the Swarm data-path port
+- Datagram starts with a VXLAN header for the VNI of an encrypted overlay network which any running container on the node is connected to
+
+An unprivileged user on a Linux Swarm node can trivially inject forged Ethernet frames into an encrypted overlay network on another Linux Swarm node.
+
+Operator rules:
+
+1. **The VXLAN encryption filter is a packet-shape check, not a source-identity check.** The firewall rules match on UDP/port/VXLAN-header shape, not on the source process or socket. Battery: (1) from an unprivileged user on a Swarm node, send a UDP datagram to the Swarm data-path port with a VXLAN header for the VNI of an encrypted overlay network; (2) confirm the frame is encrypted and injected into the overlay network on another node. Grep fingerprint: `iptables`/`nftables` rules matching `udp --dport <data-path-port>` with no `--socket-exists` or `--owner` constraint.
+2. **The workaround is a socket-exists check.** `iptables -I OUTPUT -p udp --dport "$(docker info --format '{{.Swarm.Cluster.DataPathPort}}')" -m owner --socket-exists -j DROP` drops packets from userspace processes that do not have a socket. This is the reference shape: the filter must distinguish kernel-originated VXLAN from userspace-originated UDP.
+3. **The precondition is a running Swarm node with an encrypted overlay network.** The attacker needs an unprivileged user account on a Swarm node and a running encrypted overlay network. The attacker does not need any credentials or tokens.
+
+Validation boundary: disposable Swarm node, synthetic VXLAN datagrams, no production overlay networks; never probe real cloud metadata or third-party internal ranges.

@@ -92,3 +92,30 @@ Include:
 ## Durable lesson
 
 Static CI analysis is strongest when it starts from a corpus rather than a single interesting file. Analyzer warnings identify known risky patterns; analyzer crashes and parser gaps identify places where manual review matters. The highest-value bug-hunting output is not "this workflow is ugly", it is a narrow chain from untrusted input to privileged CI execution or deploy identity, with evidence that stays inside the authorized boundary.
+
+## December 3 follow-up: CredSweeper GitHub Action argument injection via `--log_config` ([GHSA-q5pw-pp6j-mvfc](https://github.com/advisories/GHSA-q5pw-pp6j-mvfc), no CVE id, Samsung/CredSweeper >= 1.11.6 <= 1.16.0)
+
+The CredSweeper GitHub Action passes user-controlled inputs into the CredSweeper CLI as raw arguments. An attacker who can influence those action inputs can inject `--log_config <malicious.yml>`, which makes CredSweeper load attacker-chosen logging configuration and pass it into Python's `logging.config.dictConfig(...)`. Because logging configuration supports callable factories through the `()` key, this leads to arbitrary command execution on the GitHub Actions runner.
+
+The current composite action form (introduced in v1.11.6) passes `error` and `hashed` as raw CLI tokens:
+
+```yaml
+run: python -m credsweeper --banner --log INFO --no-color --no-stdout "$error" "$hashed" --save-json "$report" --path "$path"
+```
+
+An attacker who controls the inputs can set `error = --log_config` and `hashed = /tmp/evil_log.yml`, yielding an effective command line equivalent to:
+
+```bash
+python -m credsweeper --banner --log INFO --no-color --no-stdout --log_config /tmp/evil_log.yml --save-json output.json --path target.txt
+```
+
+The sink is `logging.config.dictConfig(...)`, which supports arbitrary callable factories through the `()` key. A malicious logging config can invoke standard-library callables such as `subprocess.Popen` while logging is being initialized.
+
+Operator rules:
+
+1. **Action inputs that look like boolean flags are free-form strings.** The `error` and `hashed` inputs are presented like boolean-style flags but are actually free-form strings. Battery: (1) set `error = --log_config`; (2) set `hashed = <path>`; (3) confirm the file at `<path>` is loaded and the `()` callable is invoked. Grep fingerprint: action.yml inputs that are passed as raw CLI tokens without quoting or validation.
+2. **`logging.config.dictConfig` is a standing callable-factory sink.** Any tool that loads a YAML/JSON config file and passes it to `logging.config.dictConfig` (or an equivalent config loader) is a standing RCE surface. Battery: (1) write a config with a `()` key naming a callable; (2) confirm the callable is invoked. Grep fingerprint: `dictConfig`, `yaml.safe_load` followed by `dictConfig`, `logging.config.dictConfig`.
+3. **The sink is reachable before scanning completes.** The attacker-controlled logging configuration is executed during CredSweeper startup, before scanning completes. The positive is a marker file created by the `()` callable before the scan finishes.
+4. **The older Docker-based action form also exposed the sink** via a raw `args` input passed unquoted (`credsweeper ${INPUT_ARGS}`). The same `--log_config` sink is reachable through the older form.
+
+Validation boundary: disposable GitHub Actions runner, synthetic config files, marker files in scratch dirs; never read real secrets or execute real commands.
