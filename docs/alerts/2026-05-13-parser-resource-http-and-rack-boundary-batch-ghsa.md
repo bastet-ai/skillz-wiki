@@ -76,3 +76,55 @@ Operator rules:
 1. **The fallback branch is the untested path.** The fix hardened `Content-Type` and `Content-Disposition` and left the `Content-ID` fallback unchanged. Audit rule: for any multipart parser with an obs-fold unfold, enumerate every header-to-parameter-name path (Content-Disposition, Content-ID, Content-Type) and diff which ones unfold.
 2. **Parameter names are protocol-context strings.** Applications that reuse parameter names in HTTP response headers, log lines, or other CRLF-delimited contexts get header injection or log forgery from an unauthenticated attacker with a single request. Probe: a part with `Content-ID: injected-id\r\n value` and no `Content-Disposition` (or a `Content-Disposition` longer than 1536 bytes) and no `Content-Type`, then check the app's response headers and logs for the CRLF-bearing name.
 3. **The 1536-byte threshold is a reachable precondition.** A part with a long `Content-Disposition` (> 1536 bytes) falls through to the `Content-ID` branch. Probe: pad `Content-Disposition` past the limit and confirm the name comes from `Content-ID`.
+
+## December 4 follow-up: Rack::Directory lists directories outside the root when `..` follows a symbolic link (GHSA-mhj6-xc86-54m8 / CVE-2026-142593, medium, Rack 2.2.0-2.2.25 / 3.0.0-3.1.23 / 3.2.0-3.2.8)
+
+`Rack::Directory#get` decides whether a request path containing `..` stays inside the root by expanding it lexically with `File.expand_path`, but then joins the original, unnormalized path onto the root and passes it to `File.stat` and `Dir.foreach`. The operating system resolves a symbolic link before applying a `..` that follows it, so when a directory under the root is a symlink, a request such as `/system/../` passes the check while the filesystem lists the parent of the link's target, and `/system/../config/` lists a sibling of the target. Both are outside the root. This results in disclosure of file and directory names, sizes and modification times outside the served tree.
+
+With `public/system` linked to `shared/system`, `File.expand_path("public/system/../")` is `public`, so the request is allowed, but `Dir.foreach("public/system/../")` is evaluated by the kernel as `shared/system/..`, which is `shared`. The climb is bounded to one level above each symlink target, but any further symlink discovered in a listing can be used to climb again. Percent-encoded forms such as `%2E%2E` behave the same way. The `Rack::Files` application that `Rack::Directory` delegates to for files normalizes the path with `Utils.clean_path_info` before touching the filesystem, so file contents outside the root are not readable through this path; only directory listings leak.
+
+`Rack::Directory` documents that it follows symbolic links, meaning that the link's target is served. This issue goes further: the target's parent and siblings become browsable. All supported versions since 2.2.0 are affected. Earlier versions rejected every path containing `..`.
+
+Operator rules:
+
+1. **The check and the filesystem access use different paths.** `check_forbidden` expands lexically; `list_path` joins the original path. The two disagree whenever a symlink is present. Audit rule: on any Rack app with `Rack::Directory` and a symlinked directory under the root, request `/system/../` and `/system/../config/` and confirm the listing is not outside the root.
+2. **The Capistrano convention is the common case.** Linking `public/system`, `public/uploads` or `public/assets` into a release-independent `shared/` directory is the common case, and `shared/` typically also holds `config/database.yml`, `config/master.key`, logs and PID files. An unauthenticated attacker obtains the names, sizes and modification times of those entries, and can walk further through any other symlinks found. Probe: `/system/../config/` and `/system/../logs/`.
+3. **File contents are not readable through this path.** `Rack::Files` normalizes the path with `Utils.clean_path_info` before touching the filesystem, so only directory listings leak. Do not claim file-content disclosure from this leg.
+
+Validation boundary: lab Rack app, synthetic symlinked directory; never read production data.
+
+## December 4 follow-up: Rack multipart parser searches the load path for every unknown part `charset` (GHSA-58mf-c3jj-277p / CVE-2026-142592, high, Rack 3.0.0-3.1.23 / 3.2.0-3.2.8)
+
+`Rack::Multipart::Parser#tag_multipart_encoding` calls `Encoding.find` once for every `charset` parameter in the `Content-Type` header of a multipart part. When the name is not a known encoding, Ruby's `Encoding.find` attempts to load an encoding library of that name, which searches every directory on `$LOAD_PATH` before failing. Rack rescues the resulting `ArgumentError` and falls back to binary, does not remember the failure, and does not limit the number of `charset` parameters a part may carry. An attacker can send a part whose `Content-Type` contains thousands of unknown `charset` parameters, and each one costs a full load-path search. This results in a denial of service condition for applications that accept multipart requests.
+
+For a name absent from `Encoding.name_list`, `Encoding.find` calls `load_encoding` in `encoding.c`, which requires `enc/<name>.so` through Ruby's internal loader. The lookup is not cached, is not visible to RubyGems or Bootsnap, and costs roughly 3-5 µs per `$LOAD_PATH` entry: about 30 µs on a bare Ruby, about 500 µs in a Bundler application with 200 load-path entries on macOS, and about 2.5 ms per lookup measured on Linux with 167 entries. Each `;charset=x` costs 10 bytes. Existing limits do not bound the attack: the part limit (`RACK_MULTIPART_PART_LIMIT`, 4096) counts parts, not parameters; the 64 KiB part header limit is only enforced when a header spans two reads, so a single header of up to the 1 MiB buffer size is accepted; and part headers count toward the 16 MiB retained-size limit, which allows about 1.6 million lookups per request. A single part with 4000 unknown `charset` parameters (64 KB) takes about 1.7 s to parse in a mid-sized Bundler application; a 1 MB request with 16 such parts takes 27-40 s. Through Puma in a default Rails application, four concurrent 1 MB requests delayed an unrelated health-check endpoint by over 10 s. The result is binary regardless of how many unknown names appear, so none of the lookups beyond the first are useful.
+
+Rack 3.0, 3.1 and 3.2 are affected. Rack 2.2 is not affected by the denial of service: it does not rescue the `ArgumentError`, so the first unknown `charset` aborts parsing after a single lookup.
+
+Operator rules:
+
+1. **The part limit counts parts, not parameters.** `RACK_MULTIPART_PART_LIMIT` (4096) does not bound the number of `charset` parameters in a single part. Probe: a single part with 4000 unknown `charset` parameters and confirm the parse time.
+2. **The 64 KiB part header limit is only enforced when a header spans two reads.** A single header of up to the 1 MiB buffer size is accepted. Probe: a single part header with 4000 unknown `charset` parameters and confirm the parse time.
+3. **The 16 MiB retained-size limit allows about 1.6 million lookups per request.** A 1 MB request with 16 such parts takes 27-40 s. Probe: a 1 MB request with 16 parts each carrying 4000 unknown `charset` parameters and confirm the parse time.
+
+Validation boundary: lab Rack app, synthetic multipart body; never read production data.
+
+## December 4 follow-up: Rack::QueryParser separator pattern allocates ~48 bytes per space after `&` (GHSA-f7cc-57h7-qrcg / CVE-2026-142591, medium, all supported versions)
+
+`Rack::QueryParser` splits query strings and `application/x-www-form-urlencoded` bodies on the regular expression `/& */n`, which also consumes spaces following each `&`. Matching a long run of spaces with this pattern makes Ruby's regular expression engine allocate about 48 bytes of backtracking state per space, so an input consisting of `&` followed by spaces causes the process to allocate roughly 48 times the size of the input. This results in a denial of service condition through memory exhaustion for applications that parse query strings or form bodies.
+
+A body of `a=1&` followed by 4 MiB of spaces then `b=2` is one separator match. The match is linear in time (about 20 ms) but allocates about 186 MB of transient memory on top of the 4 MiB input, a factor of 46-48 that holds from 256 KiB (14 MB) to 16 MiB (770 MB). The memory is released after the match, so the peak is set by concurrency: with the default 4 MiB `RACK_QUERY_PARSER_BYTESIZE_LIMIT` and Puma's default of five threads, five concurrent requests reach about 1 GB. Applications that raise the limit for large forms scale accordingly; a 30 MiB body allocates about 1.5 GB.
+
+`RACK_QUERY_PARSER_BYTESIZE_LIMIT` bounds the input and therefore the cost per request, but the limit was introduced to cap parsing work at roughly the size of the input, and this multiplies it by about 48. `RACK_QUERY_PARSER_PARAMS_LIMIT` does not apply, since the input contains only one separator.
+
+The same per-byte cost arises from a second pattern in the parser, without any spaces in the input. When a parameter name uses array syntax, `params_hash_has_key?` splits the name on `/[\[\]]+/`; the `+` quantifier makes a long run of `[` or `]` characters allocate the same backtracking state. A body of `a[][b]=1&a[][` followed by 4 MiB of `[` has two parameters, is within the default limits, and allocates about 200 MB while being parsed. Rack 2.2 is additionally affected through `normalize_params`, where the pattern `/\A[\[\]]*([^\[\]]+)\]*/` applied to a long parameter name has the same cost.
+
+All supported versions are affected. The space-consuming separator dates from the first Rack release.
+
+Operator rules:
+
+1. **The byte-size limit bounds the input, not the work.** `RACK_QUERY_PARSER_BYTESIZE_LIMIT` (default 4 MiB) bounds the input, but the parse cost is ~48x the input size. Probe: a 4 MiB body of `a=1&` + spaces + `b=2` and confirm the transient memory.
+2. **The params limit does not apply.** `RACK_QUERY_PARSER_PARAMS_LIMIT` does not apply, since the input contains only one separator. Probe: a 4 MiB body of `a[][b]=1&a[][` + `[` x 4 MiB and confirm the transient memory.
+3. **Rack 2.2 is additionally affected through `normalize_params`.** The pattern `/\A[\[\]]*([^\[\]]+)\]*/` applied to a long parameter name has the same cost. Probe: a long parameter name with array syntax in Rack 2.2 and confirm the transient memory.
+
+Validation boundary: lab Rack app, synthetic query string; never read production data.

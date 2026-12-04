@@ -210,3 +210,25 @@ Operator rules:
 1. **The ignore list is a literal-path filter, not a file-access filter.** Audit rule: for any agent tool with an `ignore=[...]` or path-denylist, enumerate the programs in the readonly/allowed list and check which ones open files by themselves (`grep -r`, `diff -r`, `find`, `cat` with globs). The ignore list only refuses the literal path words in the command string; a recursive program that opens the ignored file is not refused.
 2. **The docs recommend the exact bypass.** The same page that introduces `ignore=["**/.env", "*.key", "secrets/**"]` recommends `grep -r --include='*.py'` in restricted mode. The recommended pattern is the bypass. Probe: `grep -r KEY .` and `grep -r MARKER` against a directory with `.env`, `*.key`, `secrets/**` present; confirm the contents come back in the tool result.
 3. **The output channel is the reachability leg.** The agent needs an output channel (reply, another tool) to receive the data; the shell tool in readonly mode does not provide one. In reports, show the tool result with the ignored content visible and identify the output channel, not just the filter bypass.
+
+## December 4 follow-up: cross-spawn backslash-doubling regression, argument injection on Windows (GHSA-m6qr-m48x-3xhh / CVE-2026-137198, high, cross-spawn 7.0.4-7.0.5 / 6.0.6)
+
+On Windows, when `cross-spawn` runs a command through `cmd.exe`, it quotes each argument and doubles the backslashes that precede a double quote or the end of the argument, so that they aren't taken as escaping the quote. Since `7.0.4`, `7.0.5` and `6.0.6`, which changed the regular expressions to fix a ReDoS vulnerability (GHSA-3xgq-45jj-v275), backslash runs weren't doubled correctly: `7.0.4` didn't double them at all, and `7.0.5`, `7.0.6` and `6.0.6` added only one backslash to each run. An argument with two or more backslashes before a double quote, or at its end, had its closing quote escaped, which let it split into extra arguments or swallow the next ones:
+
+```js
+const spawn = require('cross-spawn');
+// On Windows, the program received two arguments: `x\\` and `--evil`
+spawn.sync('foo.cmd', ['x\\\\" --evil']);
+```
+
+The caller can't tell: the command still exits successfully and nothing is written to stderr. Even an ordinary directory path such as `C:\some\dir\\` makes the caller's following arguments disappear. Applications are affected if they pass untrusted input as arguments to a command that runs through `cmd.exe` on Windows, which includes every npm cmd-shim in `node_modules/.bin`. The impact depends on the program: one that accepts extra arguments may act on the injected ones, e.g. a tool called with `--check` receiving an injected `--write`, while one that rejects an unexpected argument fails instead. This doesn't allow running other commands. Other platforms aren't affected.
+
+The fix is in `7.1.0` and `6.0.7`, which escape backslashes with a loop that handles any number of them in linear time.
+
+Operator rules:
+
+1. **The escaper's coverage is per-caller, not per-library.** The fix hardened the npm-shim case and left every other batch file unescaped; the same library, same function, different caller shape, different safety. Audit rule: for any argument-escaping helper, enumerate every call site and check whether the escaping is applied to the actual sink (the batch-file path) or only to the shim path. Grep `cross-spawn` / `spawn` / `exec` with `shell: true` and diff the escaping branches.
+2. **Backslash runs are a detection bypass.** An argument with two or more backslashes before a double quote, or at its end, had its closing quote escaped, which let it split into extra arguments or swallow the next ones. Fingerprint: any Windows spawn wrapper that escapes arguments for `cmd.exe` should be fingerprinted against the backslash-run battery: `x\\" --evil`, `C:\some\dir\\`.
+3. **The BatBadBut genealogy is a standing checklist item.** The fix applies the same double-quote-doubling approach Rust used since CVE-2024-24576. Any Windows spawn wrapper that escapes arguments for `cmd.exe` should be fingerprinted against the BatBadBut battery: `\" & calc & \"`, `%VAR%`, trailing-dot/space command names, line breaks (which `cmd.exe` cannot escape and are rejected with a TypeError).
+
+Validation boundary: lab Windows host, synthetic batch file; never read production data.

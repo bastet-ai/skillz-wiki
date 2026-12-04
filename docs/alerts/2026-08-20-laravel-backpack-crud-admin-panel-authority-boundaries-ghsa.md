@@ -207,3 +207,17 @@ Operator rules:
 1. **Fluent where() values are re-parsed, not compared literally.** Grep the fluent `where()` implementation on `Rule::exists()`/`Rule::unique()`; the fix is to read conditions from the rule object so `where()` values are compared literally. Battery: submit a scope value of `NULL`, `NOT_NULL`, or `!x` and confirm the rule fires.
 2. **Tenant-key scope is the highest-value case.** If the app scopes `exists`/`unique` by a tenant key and the tenant key is attacker-influenced, the rule can accept records from other tenants. Decision table: scalar scope value `NULL`/`NOT_NULL`/`!`-prefixed = predicate mis-parse (vulnerable); closure-based where = correct.
 3. **Validation boundary:** lab Laravel app, synthetic tenant-scoped `exists`/`unique` rule, marker-only canary; never validate production data.
+
+## December 4 follow-up: Laravel numeric validation can exhaust resources via extreme exponent input (GHSA-c25c-x5r7-2v5m / CVE-2026-142610, high, Laravel < 12.74.0 / 13.x < 13.44.1)
+
+The `multiple_of` validation rule, and the `gt`, `gte`, `lt` and `lte` rules when they compare against another numeric field, expand numeric input using arbitrary-precision arithmetic without bounding its exponent. A request containing a very small or very large exponent value, such as one in scientific notation, can cause excessive memory and CPU use and may exhaust PHP's memory limit. Applications are affected when these rules are applied to an unbounded numeric field, with no preceding bounding rule such as `min`, `max` or `between` combined with `bail`. Comparisons against literal numbers, and the `min`, `max`, `between` and `size` rules, are not affected.
+
+The fix applies the framework's existing exponent range guard to these rules. It has been merged to the 12.x and 13.x branches.
+
+Operator rules:
+
+1. **The exponent is the attack surface.** `multiple_of` and the `gt`/`gte`/`lt`/`lte` rules when they compare against another numeric field expand numeric input using arbitrary-precision arithmetic without bounding its exponent. Audit rule: on any Laravel app with `multiple_of` or `gt`/`gte`/`lt`/`lte` rules on an unbounded numeric field, submit a scientific-notation value with an extreme exponent (e.g. `1e100000`) and confirm the rule fires.
+2. **The bounding rule is the fix.** The workaround is to bound the value before the affected rule and stop on failure, for example `bail|numeric|min:0|max:100|multiple_of:2`. Audit rule: on any Laravel app with `multiple_of` or `gt`/`gte`/`lt`/`lte` rules on an unbounded numeric field, confirm the bounding rule is present and combined with `bail`.
+3. **The fix is in 12.74.0 / 13.44.1; the current stable default is unaffected.** Test the exact Laravel version; do not assume the guard is effective.
+
+Validation boundary: lab Laravel app, synthetic numeric field; never read production data.
