@@ -76,3 +76,14 @@ Operator rules:
 1. **Client-supplied trust flags are a standing bypass.** The legacy credential middleware decoded attacker-supplied JSON directly into `Credentials`, including `IsProfile`. Inline credentials skipped server-side profile resolution, so the attacker-supplied trust flag survived. The fix clears client-supplied `IsProfile` before any credential processing and restores profile trust only through server-side saved-profile resolution. Audit rule: on any MCP/tool server with a legacy Bearer/Token credential path, grep the credential middleware for client-supplied trust flags (`IsProfile`, `Trusted`, `Verified`) and confirm they are cleared before any profile resolution.
 2. **The `allowAllFiles=true` option is the sink.** When the flag survives, the MySQL driver accepts `LOAD DATA LOCAL INFILE` requests from the server, so an attacker-controlled MySQL server can read any file readable by the WhoDB process. Battery: unauthenticated Bearer credential with `IsProfile: true` and `allowAllFiles: true`, then a controlled MySQL server that requests a chosen local file and receives its contents byte-for-byte.
 3. **Validation boundary:** lab WhoDB instance, synthetic MySQL server, marker-only canary files; never validate production data.
+
+## December 4 03:1xZ follow-up: greptimedb-mcp-server read-only mode bypass via comment markers in SQL string literals (CVE-2026-144452 / [GHSA-f634-6rhm-8j48](https://github.com/advisories/GHSA-f634-6rhm-8j48), medium, greptimedb-mcp-server before 0.6.2)
+
+greptimedb-mcp-server's `security_gate` read-only mode is bypassed by hiding write statements behind comment markers inside SQL string literals. Attackers influencing model-generated SQL, such as through prompt injection, can stack `INSERT`, `DELETE`, or `DROP` statements via `execute_sql` to modify or destroy data. The read-only gate inspects the SQL text for statement boundaries, but the comment-marker handling inside string literals lets a write statement hide inside a string that the classifier does not recognize as a statement boundary.
+
+Operator rules:
+
+1. **Read-only gates that inspect SQL text are bypass inventories.** The greptimedb-mcp-server gate is a keyword/boundary classifier, not a capability boundary. Battery: prompt-injected SQL with `INSERT`/`DELETE`/`DROP` hidden inside string literals and comment markers; the gate passes, the server executes.
+2. **Prompt injection is the delivery.** The advisory names prompt injection as the steering mechanism; the attacker does not type SQL, the model does. Report the poisoned input, the tool call it induced, and the sink artifact (marker row, marker file), and stop there.
+3. **The fix shape is the checklist.** The fix presumably re-parses the SQL properly (or uses a real parser) rather than a keyword classifier; diff any read-only gate against a real SQL parser.
+4. Validation: lab greptimedb-mcp-server instance, synthetic marker rows, no production data.

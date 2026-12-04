@@ -43,3 +43,14 @@ This Note Mark batch is a compact reminder that auth state, file names, and soft
 - Normalize and validate file names at ingress, then re-normalize at each filesystem sink as defense in depth.
 - Run export/migration jobs as a constrained user in a scratch directory with no host root write access.
 - Add regression tests that assert parent soft-delete predicates are included in every raw SQL join and asset-serving query.
+
+## December 4 03:1xZ follow-up: NodeBB soft-delete/scheduled-topic visibility bypass, sequential topic ID enumeration (CVE-2026-144490 / [GHSA-mpmx-qxw3-v9v8](https://github.com/advisories/GHSA-mpmx-qxw3-v9v8), medium, NodeBB before 4.16.9) + postsAPI.getReplies same class (CVE-2026-144491 / [GHSA-g6ff-vphp-8qv4](https://github.com/advisories/GHSA-g6ff-vphp-8qv4), medium, NodeBB before 4.16.9)
+
+NodeBB before 4.16.9 contains an incorrect authorization vulnerability in topicsController.teaser that allows users with category read access to view deleted and scheduled topics. Attackers, including unauthenticated guests, can request sequential topic IDs via GET /api/topic/teaser/:topic_id to read deleted topic content and unpublished scheduled posts. The sibling leg postsAPI.getReplies allows users with category read access, including guests, to view replies in deleted or scheduled topics via GET /api/v3/posts/:pid/replies.
+
+Operator rules:
+
+1. **Soft-delete and scheduled-state are standing visibility boundaries.** The advisory's primitive is a deleted/scheduled topic that is still readable via a sequential ID; the fix presumably filters soft-deleted and scheduled topics. Battery: request sequential topic IDs via the teaser endpoint and the replies endpoint; confirm the deleted/scheduled topic content is returned.
+2. **The precondition is category read access.** The advisory's primitive is a user with category read access; the fix presumably filters soft-deleted and scheduled topics. On authorized engagements, enumerate which category read access is in scope and which endpoints return deleted/scheduled content.
+3. **Sequential ID enumeration is the recon primitive.** The advisory's primitive is a sequential topic ID; the fix presumably filters soft-deleted and scheduled topics. Battery: request sequential topic IDs via the teaser endpoint and the replies endpoint; confirm the deleted/scheduled topic content is returned.
+4. Validation: lab NodeBB instance, synthetic deleted/scheduled topics, no production data.

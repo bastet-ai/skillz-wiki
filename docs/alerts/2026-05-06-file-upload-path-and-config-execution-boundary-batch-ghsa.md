@@ -28,3 +28,14 @@ Upload handlers and admin configuration both look like data-entry features, but 
 - Store uploads outside executable/content-served roots unless a separate publication step sanitizes and copies immutable artifacts.
 - Treat admin-set command paths as privileged code deployment and require explicit allowlists, audit logs, and rollback.
 - Run converters and upload processors in least-privilege sandboxes with no access to application secrets.
+
+## December 4 03:1xZ follow-up: Jirafeau async upload workflow writes outside the intended VAR_ASYNC directory (CVE-2026-144503 / [GHSA-gq3v-7583-5qcx](https://github.com/advisories/GHSA-gq3v-7583-5qcx), medium, Jirafeau 4.7.1)
+
+Jirafeau 4.7.1 allows an unauthenticated attacker to abuse the asynchronous upload workflow to write attacker-controlled data outside the intended VAR_ASYNC directory and finalize it as a real Jirafeau file/link object. The resulting public link is immediately considered expired because of degraded metadata. The administrative cleanup skips it because the link has an empty time value. The fix validates upload references and the corresponding files before opening. The fix also invalidates an empty time value stored in a reference and marks it for deletion.
+
+Operator rules:
+
+1. **Async upload workflows are a standing write primitive.** The advisory's primitive is an upload that writes outside the intended directory and finalizes as a real file/link object; the cleanup skips it because the link has an empty time value. Battery: upload a synthetic file with a traversal-bearing filename, trigger the async workflow, and confirm the file lands outside the intended directory.
+2. **The cleanup skip is the tell.** The advisory's primitive is a cleanup that skips the file because the link has an empty time value; the fix invalidates the empty time value and marks the file for deletion. Grep for cleanup/expiry logic in async upload workflows and ask what the empty-time-value branch does.
+3. **The precondition is the async workflow.** The advisory's primitive is an async upload workflow; the fix validates upload references and the corresponding files before opening. On authorized engagements, enumerate which async upload workflows are in scope and which cleanup logic they run.
+4. Validation: lab Jirafeau instance, synthetic traversal-bearing filenames, no production data.

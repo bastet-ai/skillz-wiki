@@ -74,3 +74,47 @@ This batch is durable because many unrelated products failed at the same control
 - Add resource budgets at every parser ingress and record the rejected dimension in tests so future fixes cannot silently become "parse until crash" again.
 - Model caches and diagnostics as data-exfiltration surfaces: key on every render input, redact by construction, and keep Secret reads namespace-scoped.
 - Treat terminal output and local project metadata as attacker-controlled input in developer tools and CI viewers.
+
+## December 4 03:1xZ follow-up: Hermine JSON import model selection, authenticated user creates or overwrites arbitrary database objects (CVE-2026-144501 / [GHSA-2f33-675q-p58q](https://github.com/advisories/GHSA-2f33-675q-p58q), high, Hermine before 0.7.1)
+
+Hermine before 0.7.1 allows an authenticated user with the license or generic import permission to create or overwrite arbitrary database objects, including a superuser account, via a crafted JSON file. The model selection in the license and generic JSON import is not validated, so the attacker controls which database object is created or overwritten.
+
+Operator rules:
+
+1. **JSON import model selection is a standing write primitive.** The advisory's primitive is a crafted JSON file that creates or overwrites arbitrary database objects; the fix presumably validates the model selection. Battery: upload a crafted JSON file with a model selection that points at a synthetic database object; confirm the object is created or overwritten.
+2. **The precondition is the import permission.** The advisory's primitive is an authenticated user with the license or generic import permission; the fix presumably validates the model selection. On authorized engagements, enumerate which import permissions are in scope and which database objects are writable.
+3. **The blast radius is arbitrary database objects.** The advisory's primitive is a crafted JSON file that creates or overwrites arbitrary database objects; the fix presumably validates the model selection. Battery: upload a crafted JSON file with a model selection that points at a synthetic database object; confirm the object is created or overwritten.
+4. Validation: lab Hermine instance, synthetic database objects, no production data.
+
+## December 4 03:1xZ follow-up: ASN1SCC XER decoder buffer overflow and out-of-bounds write (CVE-2026-144500 / [GHSA-x3w5-fc72-3rr5](https://github.com/advisories/GHSA-x3w5-fc72-3rr5), critical, ASN1SCC before 4.7.0.1) + SequenceOf_decode out-of-bounds write (CVE-2026-144499 / [GHSA-h7wv-x9qh-f766](https://github.com/advisories/GHSA-h7wv-x9qh-f766), critical, ASN1SCC before 4.7.0.1)
+
+ASN1SCC before 4.7.0.1 contains a buffer overflow vulnerability in Xer_DecodePrimitiveElement() in asn1crt/asn1crt_encoding_xer.c, the XER runtime that the compiler emits alongside generated C decoders, which copies the text content of an XML element into the caller's buffer until the next '<' without any length limit. The runtime decodes INTEGER, REAL, BOOLEAN, ENUMERATED, NULL, OCTET STRING, BIT STRING and OBJECT IDENTIFIER values through fixed stack buffers of 256 to 2048 bytes, and character strings directly into the decoded value. The sibling leg SequenceOf_decode template in StgC/xer_c.stg generates XER decoders for SEQUENCE OF types that store each decoded element at arr[i] in a loop running until the closing tag and compare the element count with the type's maximum size only after the loop ends. Attackers who supply crafted XER input with more elements than the SIZE constraint allows to an application using decoders generated with -XER by an affected version can write attacker-controlled element values past the end of the fixed-size array, corrupting memory.
+
+Operator rules:
+
+1. **XER decoders are a standing buffer-overflow primitive.** The advisory's primitive is a crafted XER input that overflows the fixed stack buffer; the fix presumably adds length limits. Battery: supply crafted XER input to an application using decoders generated with -XER; confirm the overflow.
+2. **The precondition is the XER runtime.** The advisory's primitive is a crafted XER input; the fix presumably adds length limits. On authorized engagements, enumerate which applications use decoders generated with -XER and which fixed stack buffers they use.
+3. **The blast radius is memory corruption.** The advisory's primitive is a crafted XER input that overflows the fixed stack buffer; the fix presumably adds length limits. Battery: supply crafted XER input to an application using decoders generated with -XER; confirm the overflow.
+4. Validation: lab ASN1SCC instance, synthetic XER input, no production data.
+
+## December 4 03:1xZ follow-up: Knot Resolver validate_keyset() loop with unreachable exit condition (CVE-2026-144474 / [GHSA-v8f8-74q3-x93v](https://github.com/advisories/GHSA-v8f8-74q3-x93v), high, Knot Resolver 6.0.9 before 6.5.1)
+
+Knot Resolver 6.0.9 before 6.5.1 contains a loop with unreachable exit condition in validate_keyset() in lib/layer/validate.c, where the loop that classifies a failed DNSKEY validation for extended DNS errors iterates over the zone cut's DNSKEY RRset with an 8-bit counter although the record count is 16-bit. Remote attackers who control the authoritative server of a signed delegation and can cause the resolver to look up a name in it can return more than 255 DNSKEY records with a bogus signature, so that the counter wraps and the loop walks past the end of the RRset, crashing or hanging the resolver.
+
+Operator rules:
+
+1. **DNSKEY RRset iteration is a standing loop-bound primitive.** The advisory's primitive is a 16-bit record count iterated with an 8-bit counter; the fix presumably uses a 16-bit counter. Battery: return more than 255 DNSKEY records with a bogus signature; confirm the counter wraps and the loop walks past the end of the RRset.
+2. **The precondition is the signed delegation.** The advisory's primitive is a remote attacker who controls the authoritative server of a signed delegation; the fix presumably uses a 16-bit counter. On authorized engagements, enumerate which signed delegations are in scope and which DNSKEY RRsets they return.
+3. **The blast radius is resolver crash or hang.** The advisory's primitive is a 16-bit record count iterated with an 8-bit counter; the fix presumably uses a 16-bit counter. Battery: return more than 255 DNSKEY records with a bogus signature; confirm the counter wraps and the loop walks past the end of the RRset.
+4. Validation: lab Knot Resolver instance, synthetic DNSKEY RRset, no production data.
+
+## December 4 03:1xZ follow-up: readsb PROXY protocol v1 header parsing, memchr() without checking for three spaces (CVE-2026-144475 / [GHSA-4gr4-7fhq-2v55](https://github.com/advisories/GHSA-4gr4-7fhq-2v55), high, readsb before 3.16.8) + apiReadRequest() memchr() with total buffered length (CVE-2026-144478 / [GHSA-6hx7-3vcx-xgpc](https://github.com/advisories/GHSA-6hx7-3vcx-xgpc), medium, readsb before 3.16.8) + readFspec() heap-based buffer overflow (CVE-2026-144477 / [GHSA-r7hx-wfj8-qh9f](https://github.com/advisories/GHSA-r7hx-wfj8-qh9f), high, readsb 3.14.1607 before 3.16.8) + readAsterix() improper length validation (CVE-2026-144476 / [GHSA-cq5w-wp98-93ff](https://github.com/advisories/GHSA-cq5w-wp98-93ff), high, readsb 3.14.1607 before 3.16.8)
+
+readsb before 3.16.8 contains a NULL pointer dereference vulnerability in readProxy() in net_io.c that searches a PROXY protocol v1 header for three successive spaces with memchr() without checking whether each search found one. Remote unauthenticated attackers who can connect to a network input of a readsb instance that parses PROXY headers, enabled with --net-ingest or, since 3.14.1646, --devel=readProxy, can send a PROXY line with fewer than three spaces to crash the process. The sibling legs: apiReadRequest() in api.c passes the total buffered request length to memchr() instead of the length of the new data, so remote unauthenticated attackers who can reach the HTTP API port enabled with --net-api-port can send a request in several chunks without a newline to make readsb read past the end of the heap request buffer; readFspec() in net_io.c copies ASTERIX FSPEC and variable-length item bytes into a fixed-size heap buffer for as long as each byte has its extension (FX) bit set, without a length limit or a check against the end of the received data; readAsterix() in net_io.c trusts the length field of each ASTERIX data block without checking that it covers at least the 3-byte block header or that the block fits within the received data.
+
+Operator rules:
+
+1. **PROXY protocol v1 header parsing is a standing memchr() primitive.** The advisory's primitive is a PROXY line with fewer than three spaces; the fix presumably checks the memchr() result. Battery: send a PROXY line with fewer than three spaces; confirm the process crashes.
+2. **The precondition is the network input.** The advisory's primitive is a remote unauthenticated attacker who can connect to a network input; the fix presumably checks the memchr() result. On authorized engagements, enumerate which network inputs are in scope and which PROXY headers they parse.
+3. **The blast radius is process crash.** The advisory's primitive is a PROXY line with fewer than three spaces; the fix presumably checks the memchr() result. Battery: send a PROXY line with fewer than three spaces; confirm the process crashes.
+4. Validation: lab readsb instance, synthetic PROXY headers, no production data.
