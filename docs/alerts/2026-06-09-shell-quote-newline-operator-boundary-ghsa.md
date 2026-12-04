@@ -232,3 +232,22 @@ Operator rules:
 3. **The BatBadBut genealogy is a standing checklist item.** The fix applies the same double-quote-doubling approach Rust used since CVE-2024-24576. Any Windows spawn wrapper that escapes arguments for `cmd.exe` should be fingerprinted against the BatBadBut battery: `\" & calc & \"`, `%VAR%`, trailing-dot/space command names, line breaks (which `cmd.exe` cannot escape and are rejected with a TypeError).
 
 Validation boundary: lab Windows host, synthetic batch file; never read production data.
+
+## December 4 follow-up (late): cross-spawn command-shape detection bypass, batch-file escaping skipped (GHSA-w3gc-668g-rf8f / CVE-2026-137197, high, cross-spawn 7.1.0 / 6.0.7)
+
+The December 4 backslash-doubling fix (GHSA-m6qr-m48x-3xhh) hardened argument escaping for batch files, but the detection of "is this a batch file" still failed when the command was not a plain program name or path:
+
+- the command contains double quotes, e.g. `spawn('"tool.bat"', args)` or `spawn('"tool"', args)`;
+- the command contains a space, tab, `,`, `;` or `=`, where `cmd.exe` ends the command name, e.g. `spawn('npm install', args)` runs `npm.cmd`;
+- the command ends with a tab or other whitespace;
+- the `PATHEXT` passed in `options.env` makes `cmd.exe` find a batch file that the parent's `PATHEXT` does not.
+
+In those cases the arguments were escaped for a regular program, and an argument such as `"&calc` could run arbitrary commands. Fixed in `7.1.1` and `6.0.8` (command always quoted when it runs through `cmd.exe`; double quotes removed first; looked up with the child's `PATHEXT`). `spawn('npm install')` now fails with `ENOENT`, like on other platforms.
+
+Operator rules:
+
+1. **Command-shape detection is a separate gate from argument escaping.** The backslash-doubling fix and the BatBadBut fix both hardened the escaping branch; this leg shows the detection branch can still be bypassed. Audit rule: grep `cross-spawn` / `spawn` / `exec` call sites for commands that contain spaces, tabs, commas, semicolons, `=`, quotes, or trailing whitespace, and verify the batch-file detection path before trusting the escaping.
+2. **`PATHEXT` in `options.env` is a trust boundary.** A caller-supplied `PATHEXT` can make `cmd.exe` resolve a batch file the parent's `PATHEXT` would not. Fingerprint: any spawn wrapper that forwards `options.env` to the child should be checked for `PATHEXT` handling.
+3. **The BatBadBut genealogy is a standing checklist item.** Any Windows spawn wrapper that escapes arguments for `cmd.exe` should be fingerprinted against the full battery: `\" & calc & \"`, `%VAR%`, trailing-dot/space command names, line breaks, backslash runs, and command-shape detection (quotes, spaces, tabs, commas, semicolons, `=`, trailing whitespace, `PATHEXT`).
+
+Validation boundary: lab Windows host, synthetic batch file; never read production data.
