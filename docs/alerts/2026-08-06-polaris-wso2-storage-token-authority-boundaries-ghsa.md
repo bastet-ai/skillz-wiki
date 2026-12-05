@@ -135,3 +135,20 @@ Include:
 - primary-source status and any unresolved affected-version uncertainty.
 
 Avoid claims of object disclosure without a final reader, JWT bypass without an authenticated sink, or administrative takeover without a specific authorized handler. The durable finding is the authority mismatch: **logical permission for one namespace or role reaches broader storage credentials, verifier policy, or route authority**.
+
+## 6. Polaris metadata-file location re-read (GHSA-p5wj-h8cc-5p5v / CVE-2026-130019, high, Polaris 0.9.0-1.8.x)
+
+A newer Polaris record (published 2026-12-04, fixed in 1.9.0) closes the loop on the registration-time validation above: when a table is loaded or committed, Polaris reads the table metadata file from the table's own storage and uses the `location` and `write.data.path` / `write.metadata.path` values it contains, without comparing them to the locations recorded for the table in Polaris. A commit then persists these values as the table's stored locations, and storage credentials vended for the table are scoped to them. A principal with write access to one table's storage can modify that table's metadata file so it names the location of another table, then obtain vended storage credentials covering the other table's data. Credentials allow reading, writing, and deleting that data, and are issued even when per-table credential scoping (for example STS) is in use and with default settings.
+
+Durable axis: **the metadata file is itself an attacker-writable input to the credential-vending decision**. The registration-time check (section 2) validates the location at registration; the load/commit path re-reads the file from storage and trusts its contents. A principal that can write to the table's storage (for example with the credentials vended for its own table) can rewrite the metadata file to point at another table's location and then commit, and the vended credentials will cover the other table.
+
+Test procedure:
+
+1. Create two disposable tables in an owned S3-compatible fixture, `allowed/catalog-a/table-a` and `allowed/catalog-b/table-b`, both with synthetic markers.
+2. As the principal with write access to table A's storage, rewrite table A's metadata file to name table B's location (`write.data.path` / `write.metadata.path` / `location`).
+3. Commit table A.
+4. Request vended credentials for table A.
+5. Use those credentials to read table B's data (synthetic marker). A bounded positive is **metadata-file rewrite -> commit -> vended credentials cover table B -> synthetic marker read succeeds**.
+6. Negative control: commit table A without rewriting the metadata file; vended credentials should cover only table A.
+
+Caveats: exploitation requires an authenticated principal that can write to a table's storage and commit to that table. The data reachable is bounded by the storage role the catalog is configured with. Tables last committed by Polaris before 1.3.0 do not have these values recorded and are not protected until their next commit, which then validates and records all their locations. Do not claim cross-table disclosure without a final vended-credential read.
