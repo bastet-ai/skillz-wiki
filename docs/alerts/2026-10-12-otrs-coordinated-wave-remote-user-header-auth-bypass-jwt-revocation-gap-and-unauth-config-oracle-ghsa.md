@@ -50,3 +50,11 @@ The Znuny fork independently published the identical header-identity bypass this
 - Helpdesk platform target class and session-state lineage: [Oct 2 Zammad KEV page](2026-10-02-zammad-session-fixation-to-root-kev-cve-2026-102489.md).
 - Email-claim-as-identity (federation side): [Sept 16 IdP authority page](2026-09-16-zitadel-keycloak-nezha-identity-provider-authority-boundaries-ghsa.md).
 - Stored-XSS admin-ladder and export-side effects: Vendure dashboard innerHTML-stripping pattern (Oct 12 tracked wave); ingestion-format attacks: SmarterMail iCal leg above.
+
+## December 5 06:1xZ follow-up: Hypercorn WSGI wrapper conflates underscores and hyphens in environ keys ([GHSA-fcmp-h6q9-pmm2](https://github.com/advisories/GHSA-fcmp-h6q9-pmm2) / CVE-2026-145494, medium, Hypercorn through 0.18.0)
+
+Hypercorn's WSGI wrapper `_build_environ` conflates underscores and hyphens in environ keys. An attacker can send a header like `x_remote_user` (underscore) through a reverse proxy that only strips hyphenated forms, and the application reads the attacker value as the trusted `REMOTE_USER`. The same class as the OTRS `Remote-User` leg (this page) and the Caddy underscore-alias leg (July 24): the header name is the trust boundary, and the proxy's strip list is the gate.
+
+- **Underscore-vs-hyphen conflation is a header-name differential.** The proxy strips `X-Remote-User` (hyphenated) but not `x_remote_user` (underscore), so the attacker value reaches the application as the trusted header. The battery: send both forms, check which the proxy strips, and which the application reads.
+- **Header-name normalization is a security gate.** Any proxy that strips headers by name must normalize the name before comparing; a proxy that compares the raw header name against a hyphenated strip list misses the underscore variant. Grep the proxy for the strip list and check whether it normalizes.
+- **Validation boundary:** disposable Hypercorn instance, owned reverse proxy, inert marker header. Never target production proxies.

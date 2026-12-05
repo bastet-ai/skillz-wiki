@@ -339,3 +339,11 @@ Operator rules:
 4. **Fingerprint the backup format.** The fix (1.3.7) requires every archive member to start with the folder name the backup would have produced (`etc`, `lib`, `home`). State the version and the manifest shape in the report.
 
 Sibling genealogy: this page's Nov 26 torchvision/lastversion/JAL cluster, the qbee prefix check (Nov 16), the GNOME Epiphany libarchive defaults (Nov 27), the busybox tar deferred-link escape (Oct 9), and the December 2 node-tar waves. The sentence stays: containment is a property of the extractor call, not the archive format.
+
+## December 5 06:1xZ follow-up: tar-fs symlink-chain traversal escapes the extraction directory ([GHSA-pch6-x565-qvw7](https://github.com/advisories/GHSA-pch6-x565-qvw7) / CVE-2026-145489, high, tar-fs before 2.1.6 and 3.x before 3.1.4)
+
+tar-fs extracts archives where later entries traverse through earlier symlinks, creating links outside the destination to write or read files. The chain is: an early entry creates a symlink pointing outside the destination, a later entry's path resolves through that symlink, and the write lands outside the intended root. The same two-stage shape as this page's first finding (stage one creates a symlink, stage two writes through it), but the chain is *within a single archive* rather than across two archives.
+
+- **Single-archive two-stage chain.** The first entry creates a symlink (e.g. `link` -> `../outside`), the second entry writes `link/file.txt`, and the write lands at `../outside/file.txt`. The containment check compares the lexical path (`link/file.txt`) against the destination, which passes, but the kernel resolves the symlink and writes outside.
+- **Lexical-vs-kernel differential, third sighting.** This is the same class as the qbee prefix check (Nov 16), the ansible-galaxy abspath-vs-realpath leg (Oct 9), and the node-tar lexical linkpath checks (Dec 2): the guard compares the lexical path, the kernel resolves the symlink, and the two disagree. The fix shape is the same: resolve-and-contain after the symlink is created, not before.
+- **Validation boundary:** disposable tar-fs instance, crafted tarball with a symlink entry followed by a descendant entry, marker file outside the destination. Never target production extraction roots.

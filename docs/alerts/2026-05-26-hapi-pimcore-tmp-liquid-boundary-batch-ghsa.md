@@ -118,3 +118,11 @@ Reviewed but not promoted as standalone guidance:
 - [`tmp` path traversal through temporary-file options (`GHSA-ph9p-34f9-6g65`)](https://github.com/advisories/GHSA-ph9p-34f9-6g65)
 - [`@hapi/wreck` `Proxy-Authorization` redirect leak (`GHSA-vhjm-w67q-g75c`)](https://github.com/advisories/GHSA-vhjm-w67q-g75c)
 - [LiquidJS `{% render %}` `ownPropertyOnly` bypass (`GHSA-9x9p-qf8f-mvjg`)](https://github.com/advisories/GHSA-9x9p-qf8f-mvjg)
+
+## December 5 06:1xZ follow-up: form-data CRLF injection in `_multiPartHeader` ([GHSA-rwww-8p95-xc5h](https://github.com/advisories/GHSA-rwww-8p95-xc5h) / CVE-2026-145492, medium, form-data through 4.0.6)
+
+form-data's `_multiPartHeader` writes the `content-type` and `header` options into the multipart part header without escaping CRLF sequences. An attacker who controls `options.contentType` or `options.header` can embed `\r\n` and the boundary string to smuggle extra form fields into the multipart request sent to the receiving server. The receiving server parses the smuggled fields as if they were part of the original request.
+
+- **CRLF injection in multipart header construction.** The boundary is the separator; an attacker who can inject `\r\n` and the boundary string into a header field can create a new part or a new field. The same class as the Rack multipart charset leg (Dec 4): the parser and the writer disagree about what a part boundary is.
+- **Header-value injection is a smuggling channel.** Any library that writes a header field from an unescaped value (content-type, content-disposition, custom headers) is a smuggling candidate. The battery: set `options.contentType` to `text/plain\r\nX-Smuggled: marker`, send the request, and check whether the receiving server sees the smuggled header.
+- **Validation boundary:** disposable form-data instance, owned receiving server, inert marker header. Never target production multipart endpoints.

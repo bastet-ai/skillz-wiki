@@ -256,3 +256,11 @@ Durable axes:
 3. **The PostCSS previous-map leg is the sibling.** The PostCSS previous-map leg (this page, July 24 follow-up) is the same primitive in a different library: a `sourcesContent` field in an external `.map` file is copied into the generated `result.map`. The Terser variant is sharper because the input map is passed as an option, not loaded from a file, so the disclosure is a one-line `sourceMap.content` with a `sourcesContent` field.
 
 Validation boundary: disposable Terser instance, synthetic input sourcemap with a marker `sourcesContent`, no production source code; never capture real source maps.
+
+## December 5 06:1xZ follow-up: next-auth `withAuth` unbounded `startsWith` prefix check ([GHSA-6pw8-chrv-7mqx](https://github.com/advisories/GHSA-6pw8-chrv-7mqx) / CVE-2026-145493, medium, next-auth 4.2.0-4.24.15)
+
+next-auth's `withAuth` middleware `handleMiddleware` uses an unbounded `startsWith` prefix check on the request path. Unauthenticated attackers can request routes like `/api/authors` or `/_next-admin` to skip session checks and the `authorized` callback, reaching middleware-protected routes. The check is a prefix match, not a path-segment match, so any path that starts with the protected prefix passes.
+
+- **Prefix-match gate is a path-segment-bypass.** The same class as the Algernon case-insensitive prefix-gate leg (Dec 4): the gate compares the raw path string, the router resolves the actual path, and the two disagree. Here the gate is a `startsWith` on `/api`, so `/api/authors` passes even though the protected route is `/api/admin`.
+- **Path-segment boundary rule.** Every prefix-match gate must be checked against the full path, not the prefix. The battery: for each protected prefix, send `/prefix`, `/prefix/`, `/prefix-something`, `/prefix/admin`, and `/prefix/admin/` and record which pass. A `startsWith` gate passes all of them.
+- **Validation boundary:** disposable next-auth instance, owned protected route, inert marker. Never target production middleware.

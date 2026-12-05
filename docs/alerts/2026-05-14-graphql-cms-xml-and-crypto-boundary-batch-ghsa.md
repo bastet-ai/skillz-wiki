@@ -28,3 +28,19 @@ The remaining May 14 advisories cluster around parser and renderer boundaries: G
 - Render helpers must escape for the exact target context: JavaScript string escaping is different from HTML text escaping.
 - XML defaults should be hostile by default: no external entities, no network fetches, no file reads, and explicit schema/DTD policy.
 - Cryptographic providers are part of the trusted computing base. Track exact provider version, platform, and acceleration path in SBOM and patch workflows.
+
+## December 5 06:1xZ follow-up: Hoppscotch exportCollectionToJSON cross-team read ([GHSA-p4w4-37jh-jgvv](https://github.com/advisories/GHSA-p4w4-37jh-jgvv) / CVE-2026-145495, medium, Hoppscotch self-hosted backend through 2026.11.1)
+
+Hoppscotch's `exportCollectionToJSON` GraphQL query does not check that the requested collection belongs to the caller's team. An authenticated VIEWER in any team can supply another team's collection ID and retrieve its name, headers, and auth settings, including bearer tokens or basic-auth credentials. The query is a read-only export, but the data it returns includes credentials.
+
+- **Cross-team read via GraphQL query parameter.** The query takes a collection ID as a parameter and returns the collection's data without verifying that the ID belongs to the caller's team. The battery: VIEWER role in team A, supply team B's collection ID, observe the response.
+- **GraphQL query parameters are authorization inputs.** Every GraphQL query that takes an ID parameter must verify that the ID belongs to the caller's scope. The same class as the Fider multi-tenant verification-key leg (Dec 3): the ID is the join key, and the query does not filter on it.
+- **Validation boundary:** disposable Hoppscotch instance, two teams, inert marker credentials. Never target production collections.
+
+## December 5 06:1xZ follow-up: Countly DB Viewer app_restrict bypass ([GHSA-mq7h-f697-r8jp](https://github.com/advisories/GHSA-mq7h-f697-r8jp) / CVE-2026-145490, medium, Countly Server before 25.03.59)
+
+Countly's DB Viewer plugin and `/o/export/db` endpoint do not enforce `app_restrict` restrictions on shared collections. Members whose DB Viewer access is restricted for an app can still read and export that app's event data from `events_data` and `drill_events`. The restriction is a UI-level gate, not a server-side filter.
+
+- **UI-level restriction is not a server-side filter.** The `app_restrict` flag is enforced in the UI but not in the API. The battery: restricted member, direct API call to `/o/export/db`, observe the response.
+- **Shared-collection authorization drift.** The same class as the Hoppscotch cross-team read: the restriction is a UI-level gate, not a server-side filter. Enumerate every UI-level restriction and ask whether the API enforces it.
+- **Validation boundary:** disposable Countly instance, restricted member, inert marker data. Never target production collections.
