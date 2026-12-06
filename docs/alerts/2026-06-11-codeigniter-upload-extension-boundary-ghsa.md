@@ -131,6 +131,19 @@ Header spoofing alone is not a high-impact finding. Establish a downstream effec
 - For proxy trust, include the TCP peer, trusted-proxy configuration, raw headers, and final `isSecure()` decision.
 - Do not claim arbitrary file execution from path control, database compromise from a parser error, or authentication bypass from a changed secure-transport boolean without proving the next application-owned sink.
 
+## December 6 follow-up: CodeIgniter4 4.0.0-4.7.6 URL/email helper XSS (GHSA-vrw5-7g84-8r3m / CVE-2026-145677, medium)
+
+CodeIgniter4's `anchor()`, `anchor_popup()`, and `mailto()` in `system/Helpers/url_helper.php` do not escape URL or e-mail values. Attackers supply URLs or e-mail addresses containing quotes to break out of `href` attributes or the `onclick window.open()` string, executing script in users' browsers.
+
+Operator rules:
+
+1. **Framework helper functions are untrusted-input sinks, not cosmetic wrappers.** Any helper that interpolates a caller-supplied string into HTML (`anchor`, `mailto`, `link_to`, `form_open`) is a stored/reflected XSS candidate when the input is user-controlled. Sweep: grep the app for `anchor(`, `mailto(`, `anchor_popup(`, `link_to(` calls with request-derived arguments (`$_GET`, `$_POST`, `$request->getVar()`, `$user->email`).
+2. **Quote-break battery.** Submit values containing `"`, `'`, `<`, `>`, `&`, and `javascript:`-style schemes in the URL/email argument; capture the rendered HTML and the browser-side behavior. `anchor_popup()`'s `onclick window.open('...')` is the sharpest shape: a single quote in the URL closes the JS string literal.
+3. **Stored vs reflected.** If the value is persisted (e.g. a user-supplied email or a profile field), the XSS is stored and fires for every viewer of the page; if it is request-derived, it is reflected and fires only for the requester. Distinguish the two in the report.
+4. **Version fingerprint.** Affected: `codeigniter4/framework` 4.0.0 through 4.7.6; fixed in 4.7.7. Confirm the exact version before claiming.
+
+Replayable boundary: disposable lab app using `anchor()`/`mailto()` with a synthetic user-controlled URL; submit a quote-bearing canary; capture the rendered HTML and a browser-side marker. Never render a real user's data.
+
 ## Notes on skipped adjacent items
 
 The same scan rechecked Disclosed, PortSwigger, Trail of Bits, ProjectDiscovery, GitHub advisory published/updated feeds, and CISA KEV. The Kolibri, Hapi inert, Keycloak, Flowise, and Arc advisories were already promoted in the adjacent 2026-06-11 batch. Newly visible GitHub items that were availability-only, duplicate of existing coverage, or lacked a stronger reusable offensive validation boundary were tracked but not promoted.

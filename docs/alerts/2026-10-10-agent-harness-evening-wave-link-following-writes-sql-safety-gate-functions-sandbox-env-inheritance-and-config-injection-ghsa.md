@@ -42,6 +42,19 @@
 - **Rebind/port SSRF (owned domain + owned internal listener only):** attacker-owned domain with a TTL-1 record flipped to the owned listener between creation and send; port-mutation probe against a lab listener. No cloud-metadata endpoints, no third-party internal ranges.
 - **Emulator template check (dev boxes in scope only):** point a MOCK/template field at `$util.encode`-style inert reflection marker first; prove reachability without running destructive commands.
 
+## December 6 follow-up: Lcapy netlist code injection (GHSA-4v2x-pc4f-3r54 / CVE-2026-145796, high)
+
+Lcapy through 1.26 contains a code injection vulnerability that allows attackers to execute Python code by supplying crafted component values in netlist files parsed by `lcapy.sym.parse`. Attackers can embed a `sympify` call with an `__import__` payload in a shared netlist to execute code with the loading user's privileges.
+
+Operator rules:
+
+1. **Config/data files that are parsed by a Python library are code-execution surfaces when the parser uses `sympify`/`eval`/`exec`.** Lcapy's netlist parser calls `sympify` on component values; a shared netlist (checked into a repo, attached to a ticket, or sent over a channel) is an unauthenticated code-execution vector for anyone who can influence the file.
+2. **The `__import__` payload shape.** The advisory names the `sympify` + `__import__` pattern: `sympify("__import__('os').system('...')")`. Sweep any Python library that parses user-supplied data with `sympify`, `eval`, `exec`, `ast.literal_eval` (safe), `ast.parse` (safe), or `eval` (unsafe). The unsafe ones are the candidates.
+3. **Shared-file trust boundary.** Netlists are typically shared across a team or committed to a repo; the parser runs on every load. A malicious netlist in a shared repo is a standing code-execution vector for every team member who loads it.
+4. **Version fingerprint.** Affected: Lcapy through 1.26; fixed in 1.27. Confirm the exact version before claiming.
+
+Replayable boundary: disposable lab with a synthetic netlist containing a benign `sympify` canary; load it; capture the execution trace. Never execute a real netlist from a third-party repo.
+
 ## Related pages
 
 - [Aug 6 agent tool-policy/file-fetch boundaries](2026-08-06-agent-tool-policy-file-fetch-boundaries-ghsa.md), same harness-audit harness pattern (denied-sink proofs, prompt-injection reachability claims).

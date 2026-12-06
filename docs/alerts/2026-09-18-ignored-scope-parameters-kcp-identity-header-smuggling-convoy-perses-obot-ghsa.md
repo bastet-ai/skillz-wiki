@@ -145,3 +145,16 @@ Operator rules:
 - **`find_or_create_by(external_id)` endpoints are tenant-scope suspects.** Any "create or retrieve" route keyed by an externally-supplied identifier (`source_id`, `external_id`, `email`, `phone`) is a reference-validation probe target: seed two disposable tenants, take tenant B's identifier, replay tenant A's create request with it, and diff whether the response binds to A or B. Upsert semantics skip the ownership JOIN an explicit GET would carry.
 - **Bot/agent integrations are the lowest-trust authenticated principal** in support platforms, audit them before human roles; they often hold API tokens with automation-scoped routes whose authz was written before multi-tenancy.
 - Same-wave tracked without publication: Qt QNetworkAccessManager HTTP/2 UAF low (qcfg/95620), VLC for Android confused-deputy file overwrite (7vgw, mobile intent class known), Snap7 passive-partner OOB write via unvalidated BSend total length (m2jh/115723, protocol-length memory-safety class; peer-address-gated, watch for KEV), QXmlStreamReader crafted-XML CPU-exhaustion DoS (3gxv/16762, DoS-only), KNIME executor proxy credentials logged at startup (hgpp/115657, secrets-in-logs class), Participants Database PHP object injection through 2.7.8.5 (j354/112862, no POP chain shown, precedent holds), Profile Builder CAPTCHA-bypass signup (76c5, known), Linux kernel 12:31Z ~45-CVE memory-safety wave (per kernel-wave precedent, tracked not published).
+
+## December 6 follow-up: Repowise get_page() IDOR (GHSA-7vwg-j6qq-85hg / CVE-2026-145802, low)
+
+Repowise 0.57.0 through 0.63.0 contains a missing object-level authorization check in `get_page()` that allows repository-scoped token holders to read pages from other repositories. Attackers supply an in-scope `repo_id` query value with a predictable page id to read wiki pages, summaries and metadata of out-of-scope repositories.
+
+Operator rules:
+
+1. **Repository-scoped tokens are not object-scoped.** A token that is scoped to a repository (not a page) is a standing cross-repo read primitive for any predictable page id. Sweep: every read route that takes a `repo_id` + `page_id` pair, check whether the page is actually bound to the repo.
+2. **Predictable page ids are the trigger.** The advisory names a predictable page id; sequential or timestamp-derived ids make the cross-repo read trivial. Enumerate the id space (1..N) and diff the response for each.
+3. **The response schema is the finding.** Wiki pages, summaries, and metadata are the disclosed fields; diff the response against the list-endpoint schema and report the fields present-but-unrendered.
+4. **Fingerprint:** `get_page()`, `getPage()`, `get_page()`, `getPageById()`, `get_page_by_id()` in any wiki/docs/knowledge-base product.
+
+Replayable boundary: disposable Repowise lab with two repos and a synthetic page in each; submit the in-scope `repo_id` with the foreign page id; capture the response. Never read a real page.

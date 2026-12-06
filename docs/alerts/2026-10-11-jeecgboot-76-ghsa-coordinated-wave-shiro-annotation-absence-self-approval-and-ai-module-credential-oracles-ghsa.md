@@ -71,6 +71,23 @@ Fifteen hours after the 76-GHSA dump, a **second JeecgBoot ≤3.9.5 batch** (CVE
 
 Updated rules: (1) the annotation-absence sweep is **exhaustive, not one-shot**, two waves fifteen hours apart against the same band means the first dump is a floor, not a ceiling; re-poll the vendor and re-run the handler diff before closing a JeecgBoot-class engagement. (2) Integration **config-write** routes (`editThirdAppConfig`-style) are higher-value than they score: swapping IdP/messaging app credentials converts a low-priv write into a standing directory-sync + message-path interception position. (3) Row-level data-rule stores are authorization **data**, behind feature-gated writes, audit rule-write routes separately from feature gates.
 
+## December 6 follow-up: JeecgBoot 3.9.6 SMS-code brute-force and OnlineBaseExtAPIController IDOR (GHSA-m7v7-fm7p-hq2j / CVE-2026-145649 critical; GHSA-2hpw-xjv6-xrg2 / CVE-2026-145669 high)
+
+Two new JeecgBoot legs land in the same annotation-absence family as the Oct 11 wave, both fixed in 3.9.6.
+
+| GHSA | CVE | Boundary |
+| --- | --- | --- |
+| [m7v7-fm7p-hq2j](https://github.com/advisories/GHSA-m7v7-fm7p-hq2j) | CVE-2026-145649 | `/sys/user/passwordChange` anonymous password-reset flow accepts unlimited 6-digit SMS-code guesses within a 600-second window. Attackers knowing a victim's username and phone number can brute-force the reset code and take over administrator accounts. |
+| [2hpw-xjv6-xrg2](https://github.com/advisories/GHSA-2hpw-xjv6-xrg2) | CVE-2026-145669 | `OnlineBaseExtAPIController` `/online/api` endpoints (`queryAllDataByTableName`, `cgformDeleteDataByCode`, `crazyForm`, `cgreportGetData`) lack per-form authorization; low-privileged authenticated users read, insert, update, or delete business data in any online form. |
+
+Operator rules:
+
+1. **OTP/code-guessing endpoints need a rate-limit or attempt-counter check, not just a code-format check.** The 6-digit SMS code is a 1-in-1,000,000 guess; without a lockout, the 600-second window is a brute-force budget. Sweep: every password-reset, email-verification, and 2FA-confirmation endpoint in a low-code platform for an attempt counter or rate limit; the absence is the finding.
+2. **`/online/api` is a sibling surface to the `/sys/api` family, same annotation-absence rule.** The Oct 11 wave's annotation-absence sweep applies to every controller, not just the ones the first wave named. Enumerate `/online/api/*`, `/sys/api/*`, `/airag/*`, `/openapi/*` and diff annotated vs un-annotated.
+3. **The 600-second window is a fingerprint.** A 6-digit code with a 600-second window and no attempt counter is the exact shape of a brute-forceable OTP; the window length is the budget.
+
+Replayable boundary: disposable JeecgBoot lab with a synthetic victim account and a synthetic phone number; submit 6-digit guesses against `/sys/user/passwordChange`; capture the response and the reset-token flow. Never reset a real user's password.
+
 ## Related pages
 
 - [Oct 10 HaiND MCP wave](2026-10-10-haind-mcp-coordinated-wave-negated-scope-filter-route-smuggling-sibling-gate-drift-and-tokenless-filesystem-ghsa.md), sibling-gate diff rule this wave generalizes to id-source routes.

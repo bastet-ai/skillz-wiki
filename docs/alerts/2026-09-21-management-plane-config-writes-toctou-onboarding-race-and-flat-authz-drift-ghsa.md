@@ -302,3 +302,55 @@ Operator rules:
 1. **Export/download endpoints are the classic un-scoped twin of the list endpoint.** Every list/export pair in a multi-tenant app gets the same four-question matrix (privilege/ownership/tenant/response-content), and the export leg is the one that skips the filter because it is written as a convenience wrapper around the same query. Sweep: for every list endpoint that filters by department/tenant, find the sibling export/download route and replay the foreign-department battery with the same low-priv account.
 2. **The response schema is the finding.** The export returns PII (email, phone, role) that the UI renders only for the caller's own department; diff the export schema against the list-endpoint schema and report the fields present-but-unrendered.
 3. **Fingerprint:** export routes named `/download`, `/export`, `/export/xlsx`, `/export/csv`, `/export/excel`, `/export/pdf`, `/export/json` in any admin panel; the route name is the oracle, not the handler.
+
+## December 6 follow-up: Pi-hole FTL SQL injection via the files.gravity setting (GHSA-fcvh-hp79-62x6 / CVE-2026-145797, high)
+
+Pi-hole FTL 6.8 with Pi-hole Core before 6.6 contains an SQL injection vulnerability that allows authenticated admins to execute OS commands as the pihole user via the `files.gravity` setting. Attackers can set a single-quoted payload through `PATCH /api/config` and trigger gravity, injecting SQL that calls the sqlite3 `edit()` function to run system commands.
+
+Operator rules:
+
+1. **Config-write routes that re-point a background process are command-execution primitives.** The `files.gravity` setting is a path/config selector that the gravity-reload path reads; the advisory shows the value reaching an SQL statement that calls `edit()`. Sweep: every config-write endpoint on a DNS/proxy/filtering appliance that re-points a background process (gravity, reload, restart, sync), and diff which parameters later reach shell or SQL sinks.
+2. **The `edit()` function is the sink.** sqlite3's `edit()` is a shell-out primitive; any config value that reaches an `edit()` call is a command-execution surface. Grep the source for `edit(` and trace the argument.
+3. **Single-quote injection.** The payload is a single-quoted string in the config value; the validator does not reject it, the SQL parser does not treat it as a literal. Battery: submit `'`, `''`, `';`, `' || '`, `' || edit('` in the config value and diff the response.
+4. **Version fingerprint.** Affected: Pi-hole FTL 6.8 with Pi-hole Core before 6.6; fixed in 6.6. Confirm the exact version before claiming.
+
+Replayable boundary: disposable Pi-hole lab; `PATCH /api/config` with a synthetic single-quoted canary; trigger gravity; capture the `edit()` call trace. Never run a real gravity reload on a shared instance.
+
+## December 6 follow-up: MediaMTX Control API credential disclosure (GHSA-xm3j-rjmj-mwcv / CVE-2026-145670, medium)
+
+MediaMTX 0.23.0 before 1.21.4 contains a credential disclosure vulnerability that allows callers with Control API access to read stored secrets through configuration responses. Attackers can retrieve `hlsCDNSecret`, WebRTC ICE credentials, SRT passphrases, WHEP/WHIP bearer tokens and URL-embedded credentials to access HLS streams or external services.
+
+Operator rules:
+
+1. **Control API responses are credential vaults.** The Control API is a privileged interface; the advisory shows it serializing stored secrets (`hlsCDNSecret`, ICE credentials, SRT passphrases, bearer tokens) in configuration responses. Sweep: every Control API endpoint that returns configuration, and diff the response against the stored config.
+2. **URL-embedded credentials are the sharpest shape.** The advisory names URL-embedded credentials; a URL with `user:pass@host` in the response is a standing credential leak. Grep the response for `://` and `@` and capture the scheme, host, and any embedded credentials.
+3. **The Control API is a separate surface from the media path.** The media path (RTMP/HLS/WebRTC/SRT) is the public surface; the Control API is the privileged one. Enumerate both and diff the authz gates.
+4. **Version fingerprint.** Affected: MediaMTX 0.23.0 before 1.21.4; fixed in 1.21.4. Confirm the exact version before claiming.
+
+Replayable boundary: disposable MediaMTX lab; `GET /v3/config` or equivalent Control API route; capture the response; never read a real stream's credentials.
+
+## December 6 follow-up: Builderz Labs Mission Control agent-key IDOR (GHSA-v7p9-m8c7-7g2p / CVE-2026-145604, high)
+
+Builderz Labs Mission Control 2.1.0 before 2.4.0 contains an authorization bypass vulnerability that allows agent API keys to access other agents because the files, diagnostics and attribution routes under `/api/agents/[id]/` omit `requireAgentSelfAccess()` checks. Attackers holding one agent's key can read another same-workspace agent's files, task history and errors, and operator-scoped keys can overwrite its files, persona and working memory.
+
+Operator rules:
+
+1. **Agent API keys are not object-scoped.** A key scoped to an agent is a standing cross-agent read primitive for any predictable agent id. Sweep: every route under `/api/agents/[id]/` and diff the authz gates; the advisory names `requireAgentSelfAccess()` as the missing check.
+2. **The response schema is the finding.** Files, task history, errors, persona, and working memory are the disclosed fields; diff the response against the list-endpoint schema and report the fields present-but-unrendered.
+3. **Operator-scoped keys are the sharpest shape.** An operator-scoped key can overwrite files, persona, and working memory of any agent in the workspace; the advisory names the overwrite verbs. Sweep: every write route under `/api/agents/[id]/` and diff the authz gates.
+4. **Fingerprint:** `/api/agents/[id]/`, `/api/agents/{id}/`, `/api/agents/:id/` in any agent-orchestration platform.
+
+Replayable boundary: disposable Mission Control lab with two agents and a synthetic file in each; submit the in-scope agent id with the foreign agent's key; capture the response. Never read a real agent's files.
+
+## December 6 follow-up: ACF Frontend Admin add_user role-assignment bypass (GHSA-gx6c-f8mm-xqqw / CVE-2026-145803, high)
+
+ACF Frontend Admin 3.30.2 before 3.30.6 contains a missing authorization vulnerability in the `add_user` branch of `main/frontend/forms/actions/user.php` that lets authenticated users assign privileged roles. Logged-in Subscribers can submit a new-user form configured with a privileged New User Role, bypassing the downgrade check, to create Editor accounts with publishing capabilities.
+
+Operator rules:
+
+1. **Form-based user creation is an authorization surface.** The `add_user` branch of a form action is a privilege-escalation primitive when the form is configured with a privileged New User Role; the advisory names the downgrade check as the missing gate. Sweep: every form-based user-creation route in a low-code/CMS platform and diff the authz gates.
+2. **The form configuration is the trigger.** The advisory names a form configured with a privileged New User Role; the form is the attack surface. Sweep: every form-based user-creation route and diff the form configuration against the authz gates.
+3. **The downgrade check is the missing gate.** The advisory names the downgrade check as the missing gate; the absence is the finding.
+4. **Version fingerprint.** Affected: ACF Frontend Admin 3.30.2 before 3.30.6; fixed in 3.30.6. Confirm the exact version before claiming.
+
+Replayable boundary: disposable ACF Frontend Admin lab with a synthetic form configured with a privileged New User Role; submit the form as a Subscriber; capture the created user's role. Never create a real user.
