@@ -36,3 +36,14 @@ Affected authenticated WebSocket surfaces include status, analytics, events, ngi
 - Avoid ambient browser credentials for privileged WebSockets. Bind sessions to SameSite/secure cookies plus explicit CSRF or per-connection challenge tokens.
 - Treat all browser-reachable admin WebSockets as state-changing endpoints unless proven otherwise.
 - Put high-impact channels such as PTY, upgrade, restore, and cluster mutation behind a second interaction boundary, not just an already-authenticated browser session.
+
+## December 6 follow-up: Assinador Serpro WebSocket signing bridge missing origin validation ([CVE-2026-145828 / GHSA-fpv3-qr47-vcmr](https://github.com/advisories/GHSA-fpv3-qr47-vcmr), medium, Assinador Serpro before 4.6.0)
+
+Assinador Serpro's WebSocket signing bridge accepts any web origin after PIN unlock. Malicious websites can connect to the local bridge and obtain valid ICP-Brasil CAdES/PKCS#7 signatures over attacker-chosen hashes without user confirmation, forging legally binding signatures under the victim's identity. The primitive is a local WebSocket bridge that signs without an Origin check; the attacker is any page visited by the victim.
+
+Operator rules:
+
+1. **Origin validation is the gate.** The advisory's primitive is a WebSocket bridge that signs without an Origin check; the attacker is any page visited by the victim. Battery: connect to the bridge from an attacker origin after PIN unlock, request a signature over a hash you control, and confirm the signature is returned.
+2. **The signature is the sink.** The advisory's primitive is a signature over attacker-chosen hashes; the sink is the legal binding of the victim's identity to the hash. Grep for WebSocket upgrade handlers in local signing bridges and ask what the Origin check is.
+3. **The precondition is PIN unlock.** The advisory's primitive is a PIN-unlocked bridge; the fix adds origin validation. On authorized engagements, enumerate which local signing bridges are in scope and which origins they accept.
+4. Validation: lab Assinador Serpro instance, synthetic hashes you control, no production data.

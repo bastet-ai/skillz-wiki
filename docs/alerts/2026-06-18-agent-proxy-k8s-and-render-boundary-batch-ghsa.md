@@ -330,3 +330,14 @@ Operator rules:
 2. **Bounded-traversal is still a finding.** The write is bounded to two levels above the output location, but the target is determined by the operator's configuration, not the attacker. A recon scanner that writes outside its output dir can overwrite dotfiles, SSH keys, or shell startup files when the operator's config points the output dir at a sensitive location.
 3. **Fingerprint:** `github_workflows` module + `CODE_REPOSITORY` URL field = the probe surface. Prove with a marker artifact in a disposable output directory only; never overwrite real scan output.
 4. Validation boundary: disposable BBOT instance, marker-only `CODE_REPOSITORY` URLs you control; never overwrite real scan output or dotfiles.
+
+## December 6 follow-up: Jupyter nbconvert symlink-bypass of `_src_to_base64` containment, arbitrary file read via embed_images ([CVE-2026-145830 / GHSA-4j9x-h2cr-rg34](https://github.com/advisories/GHSA-4j9x-h2cr-rg34), high, Jupyter nbconvert 7.17.1-7.17.2)
+
+Jupyter nbconvert's `IPythonRenderer._src_to_base64` containment check is bypassed by symbolic links: an attacker can supply a notebook directory containing a symlinked image so HTMLExporter with `embed_images` base64-embeds files readable by the converting user into generated HTML. The primitive is a notebook that ships a symlinked image; the converter reads the target and embeds it.
+
+Operator rules:
+
+1. **Containment checks must resolve symlinks before comparing.** The June 18 BBOT module legs (symlink follow, Postman workspace name, Docker registry realm) are the sibling: every module that writes a file derived from a URL or a remote-controlled field is a traversal candidate. Grep the module source for the containment check and diff it against the resolved absolute path; a `startswith` on the raw (unresolved) path is the finding.
+2. **Symlinked images are the delivery shape.** The trigger is a human or CI running `jupyter nbconvert --to html evil.ipynb` with `embed_images` enabled; the notebook ships a symlinked image pointing at a file readable by the converting user. Validate with a marker image pointed at a scratch dir inside a disposable export root only, never at shell-startup files, keys, or config.
+3. **Sibling-field sweep after any ipynb traversal fix:** the same metadata objects carry `output_type`, `data` MIME keys, and per-format converter fields; each converter family (latex/rst/asciidoc/markdown) has its own path handling, test all four spellings after any fix.
+4. Validation boundary: disposable nbconvert instance, marker-only symlinked images you control; never overwrite real scan output or dotfiles.

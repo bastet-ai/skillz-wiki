@@ -39,3 +39,14 @@ Operator rules:
 2. **The cleanup skip is the tell.** The advisory's primitive is a cleanup that skips the file because the link has an empty time value; the fix invalidates the empty time value and marks the file for deletion. Grep for cleanup/expiry logic in async upload workflows and ask what the empty-time-value branch does.
 3. **The precondition is the async workflow.** The advisory's primitive is an async upload workflow; the fix validates upload references and the corresponding files before opening. On authorized engagements, enumerate which async upload workflows are in scope and which cleanup logic they run.
 4. Validation: lab Jirafeau instance, synthetic traversal-bearing filenames, no production data.
+
+## December 6 follow-up: Tbed multipart upload filename traversal, unauthenticated overwrite/delete ([CVE-2026-145831 / GHSA-95wc-x3gv-f7mx](https://github.com/advisories/GHSA-95wc-x3gv-f7mx), high, Tbed through 20240319)
+
+Tbed's `SetFiles.changeFile_new` accepts crafted multipart filenames with `../` sequences in the filename and a matching `usersOrigin` header, allowing unauthenticated attackers to overwrite and delete files writable by the application. The primitive is an upload that writes outside the intended directory and finalizes as a real file/link object; the cleanup skip is the tell.
+
+Operator rules:
+
+1. **Multipart filename is attacker data.** The advisory's primitive is an upload that writes outside the intended directory and finalizes as a real file/link object; the cleanup skips it because the link has an empty time value. Battery: upload a synthetic file with a traversal-bearing filename, trigger the async workflow, and confirm the file lands outside the intended directory.
+2. **The cleanup skip is the tell.** The advisory's primitive is a cleanup that skips the file because the link has an empty time value; the fix invalidates the empty time value and marks the file for deletion. Grep for cleanup/expiry logic in async upload workflows and ask what the empty-time-value branch does.
+3. **The precondition is the async workflow.** The advisory's primitive is an async upload workflow; the fix validates upload references and the corresponding files before opening. On authorized engagements, enumerate which async upload workflows are in scope and which cleanup logic they run.
+4. Validation: lab Tbed instance, synthetic traversal-bearing filenames, no production data.
