@@ -57,3 +57,17 @@ Operator value:
 ## Validation boundaries for the whole page
 
 Your own Webmin install (a Windows VM for the default-cred leg, a Linux lab for the rest) with synthetic users, a disposable LDAP directory, a lab cluster pair, and your own intercepting position for the upgrade-substitution tests (serve packages from your own mirror). The cron/mail/autoreply legs: prove directive parsing in a mail lab you own with marker files, never delete or read anything outside disposable paths. Never intercept a real admin's upgrade fetch, never race a production cluster transfer, never enumerate real users' TOTP seeds.
+
+## 6. Webhook credential relay and unencoded login-banner XSS (December 7 2026 follow-up)
+
+[GHSA-q5j5-628g-8fh5 / CVE-2026-146400](https://github.com/advisories/GHSA-q5j5-628g-8fh5) (medium, Webmin before 2.680): `send_status_webhook` in `status/monitor.pl` sends stored monitor user and pass values in webhook query strings. Users with only the `sched` permission can set the webhook URL via `save_sched.cgi` to a server they control and collect stored HTTP, FTP, LDAP, and MySQL credentials when monitors change state.
+
+[GHSA-46qr-96cw-w6jc / CVE-2026-146398](https://github.com/advisories/GHSA-46qr-96cw-w6jc) (low, Webmin through 2.680): `session_login.cgi` and `pam_login.cgi` substitute the `page` parameter unencoded into the `LOGINURL` banner placeholder. An attacker sends a crafted login link that breaks out of the `href` attribute with an `autofocus` handler, running script with the victim's Webmin session.
+
+[GHSA-5r8v-gfw2-px45 / CVE-2026-146399](https://github.com/advisories/GHSA-5r8v-gfw2-px45) (low, Webmin through 2.680): `status/edit_mon.cgi` renders remote monitor history values without HTML escaping. Attackers controlling a monitored remote Webmin server, or on-path for plaintext RPC, can return script-laden `service_status` values that execute in a central Webmin user's session.
+
+Operator rules:
+
+1. **Webhook URLs are credential-relay sinks.** Any admin-panel feature that lets a low-privilege user set a callback URL (monitor webhook, notification endpoint, status-page hook) is a credential-relay primitive: the stored monitor credentials (HTTP basic, FTP, LDAP, MySQL) are serialized into the query string. Sweep every `save_*.cgi`/`set_*.cgi` URL-setting form in the panel for the stored-credential fan-out.
+2. **Unencoded `page`/`LOGINURL` banner placeholder.** Any login-page banner that interpolates a request-supplied parameter into an `href` is an unauthenticated XSS. The `autofocus` handler pattern is the canonical breakout; sweep every login/redirect banner for the same shape.
+3. **Remote monitor history is a render sink.** A central admin panel that ingests `service_status` from remote servers is a stored-XSS surface: the remote server is the attacker. Sweep every remote-monitor ingest path for unescaped rendering.
