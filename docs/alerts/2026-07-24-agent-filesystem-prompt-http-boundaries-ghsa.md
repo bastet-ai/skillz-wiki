@@ -99,3 +99,14 @@ Use a disposable front end, blaze origin, two harmless routes, and one TCP conne
 - Preserve both raw and canonical forms: URL validation versus dial, base path versus resolved path, exact grant versus watch interval, escaped text versus shell grammar, and front-end versus origin bytes.
 - Use fixed-version negative controls and a baseline that exercises the intended feature.
 - Name the narrow transition proven; do not inflate canary evidence into cloud compromise, cross-tenant document theft, arbitrary RCE, or generic request smuggling.
+
+### FrontMCP OpenAPI polling SSRF (CVE-2026-67533 / [GHSA-8q49-2h5h-434x](https://github.com/advisories/GHSA-8q49-2h5h-434x), medium, `@frontmcp/adapters` through 1.5.5, fixed 1.5.6)
+
+The initial OpenAPI URL load used the guarded loader, but `OpenApiSpecPoller` re-fetched the same URL on a timer with raw global `fetch()`, bypassing the SSRF guard (`safeFetch` / `assertUrlSafe`). None of the guard's protections applied to the polled request: no allow-list/block-list enforcement, no internal/private/loopback/link-local/CGNAT/cloud-metadata IP blocking, no DNS resolution (so a DNS name resolving to an internal IP, e.g. `http://127.0.0.1.nip.io/`, was reached), no connection pinning to the validated IP (DNS-rebinding TOCTOU), no per-hop re-validation of HTTP redirects. The poller issues `GET` requests only, so the primary impact is confidentiality (reaching and reading internal endpoints); the fetched body is hashed and compared to detect spec changes.
+
+Operator rules:
+
+1. **Recurring fetches are a separate sink from the initial load.** The advisory's primitive is a recurring poll that bypasses the guard; the fix routes recurring polls through the same URL policy. Battery: enable spec polling, point the spec URL at an owned redirector, and confirm the poll reaches the owned denied listener even when the initial load was rejected or pinned.
+2. **The initial-load guard does not cover the poll.** The advisory's primitive is a guarded initial load and an unguarded recurring poll of the same URL; the fix routes recurring polls through the same URL policy. Grep for the poller's fetch call site and ask whether it goes through the same guard as the initial load.
+3. **The precondition is polling enabled.** The advisory's primitive is a recurring poll; the fix routes recurring polls through the same URL policy. On authorized engagements, enumerate which spec-polling features are enabled and which URLs they fetch.
+4. Validation: lab FrontMCP instance, owned redirector and owned denied listener, no production data.

@@ -237,3 +237,14 @@ Impact should be tied to the concrete enabled feature and demonstrated canary ef
 - OpenMeter project advisory: [GHSA-wc3v-3457-c8cm](https://github.com/openmeterio/openmeter/security/advisories/GHSA-wc3v-3457-c8cm)
 - GitHub Advisory Database: [GHSA-xf4v-w5x5-pv79](https://github.com/advisories/GHSA-xf4v-w5x5-pv79)
 - Spree project advisory: [GHSA-xf4v-w5x5-pv79](https://github.com/spree/spree/security/advisories/GHSA-xf4v-w5x5-pv79)
+
+### December 7 AVideo partial prepared-statement SQLi (CVE-2026-33767 / [GHSA-fj74-qxj7-r3vc](https://github.com/advisories/GHSA-fj74-qxj7-r3vc), high, AVideo through 29.7.1, fixed 29.7.2)
+
+In `objects/like.php`, the `getLike()` method constructs a SQL query using a prepared statement placeholder (`?`) for `users_id` but directly concatenates `$this->videos_id` into the query string without parameterization. An attacker who can control the `videos_id` value (via a crafted request) can inject arbitrary SQL, bypassing the partial prepared-statement protection. All other queries in the same file correctly use `?` placeholders for both columns.
+
+Operator rules:
+
+1. **Partial prepared statements are not prepared statements.** The advisory's primitive is a query with one parameterized column and one concatenated column; the fix parameterizes both. Battery: submit a like/dislike request with a crafted `videos_id` (e.g. `1 UNION SELECT ...`), confirm the query executes with the injected value.
+2. **The file-level inconsistency is the tell.** The advisory's primitive is a file where all other queries use `?` placeholders for both columns; the fix parameterizes both. Grep for `?` placeholders in the same file and ask why this one query is different.
+3. **The precondition is the like/dislike action.** The advisory's primitive is a like/dislike action; the fix parameterizes both columns. On authorized engagements, enumerate which like/dislike routes are reachable and which `videos_id` values they accept.
+4. Validation: lab AVideo instance, synthetic `videos_id` values, no production data.

@@ -50,3 +50,14 @@ Operator rules:
 2. **The cleanup skip is the tell.** The advisory's primitive is a cleanup that skips the file because the link has an empty time value; the fix invalidates the empty time value and marks the file for deletion. Grep for cleanup/expiry logic in async upload workflows and ask what the empty-time-value branch does.
 3. **The precondition is the async workflow.** The advisory's primitive is an async upload workflow; the fix validates upload references and the corresponding files before opening. On authorized engagements, enumerate which async upload workflows are in scope and which cleanup logic they run.
 4. Validation: lab Tbed instance, synthetic traversal-bearing filenames, no production data.
+
+## December 7 follow-up: EverOS knowledge document upload filename traversal (CVE-2026-115875 / [GHSA-grm3-hcqf-hm28](https://github.com/advisories/GHSA-grm3-hcqf-hm28), high, EverOS <= 1.1.3 / 1.2.0, fixed 1.1.4 and 1.2.1)
+
+EverOS builds the storage path for the original uploaded file from the client-supplied filename without validation. A filename containing `..` or an absolute path places the uploaded bytes outside the document directory, anywhere the server process can write. Affected routes: `POST /knowledge/documents` and `PUT /knowledge/documents/{doc_id}` on whichever API prefix the release serves (`/api/v1` in all affected versions, `/api/v2` additionally from 1.2.0). The fix reduces the filename to a safe basename and verifies the resolved target stays inside the document's `_original/` directory before any filesystem write; the read path that reconstructs the stored filename is validated the same way.
+
+Operator rules:
+
+1. **Upload filenames are attacker data.** The advisory's primitive is a filename-derived storage path; the fix reduces the filename to a safe basename and verifies the resolved target stays inside the document's `_original/` directory before any filesystem write. Battery: upload a synthetic file with a traversal-bearing filename (`../canary.txt`, absolute path), confirm the file lands outside the document directory.
+2. **Version-band fingerprinting matters.** The fix first shipped in 1.1.4; 1.2.0 was built without it and reintroduced the issue, so "everything before 1.2.1" is wrong. Check the exact version band, not just the major.
+3. **The read path is the second sink.** The fix validates the read path that reconstructs the stored filename the same way; grep for the read-side filename reconstruction and ask what it does with a traversal-bearing stored name.
+4. Validation: lab EverOS instance, synthetic traversal-bearing filenames, no production data.
