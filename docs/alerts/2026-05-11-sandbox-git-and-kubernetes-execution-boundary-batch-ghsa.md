@@ -25,3 +25,14 @@ This batch is durable because it shows how “helper” execution paths become r
 - Git config is executable configuration. Agents and CLIs must treat repository discovery as code execution, not passive metadata reading.
 - Kubernetes templates are privilege-bearing inputs. Validate rendered pod specs against policy, not just the source ConfigMap shape.
 - “Admin-only” test endpoints still need production-grade isolation, because stolen admin tokens turn diagnostics into execution surfaces.
+
+## December 8 follow-up: GitKraken Desktop `core.fsmonitor` command execution (CVE-2026-146836 / [GHSA-w35p-j6vm-whh5](https://github.com/advisories/GHSA-w35p-j6vm-whh5), high, GitKraken Desktop < 12.7.1)
+
+GitKraken Desktop before 12.7.1 executes the `core.fsmonitor` value from a repository's `.git/config` as a command when the repository is opened. The attacker delivers the crafted repository via zip archive or USB drive; the command runs with the user's privileges the moment the user opens the repo in the desktop client. The primitive is the same "git config is executable configuration" boundary as the Copilot CLI nested-bare-repo leg above, but the trigger is the desktop client's repository-open path rather than a CLI traversal, and the delivery channel is a file drop, not a nested bare repo.
+
+Operator rules extending this page's git-config-as-execution arm:
+
+1. **Repository-open is a command-execution event.** Any desktop or CLI client that auto-opens a repository (GitKraken, GitHub Desktop, SourceTree, VS Code with git integration, JetBrains) reads `.git/config` and may honor `core.fsmonitor`, `core.hooksPath`, `core.pager`, `diff.external`, `merge.tool`, and aliases. Battery: plant a disposable repo with `core.fsmonitor = touch <marker>` in `.git/config`, open it in the client, check the marker. The positive is the marker file appearing on the host.
+2. **The delivery channel is the attack surface.** A zip archive or USB drive is the realistic delivery path for a crafted repository; the client does not need to clone or fetch. Grep the desktop client's repository-open path for `.git/config` reads and the specific config keys it honors; the advisory names `core.fsmonitor`, which is the one that fires on open.
+3. **Fingerprint the client's config-key vocabulary.** Not every client honors the same keys; `core.fsmonitor` is the one that fires on open in GitKraken. Enumerate which config keys the client reads at open time (`core.fsmonitor`, `core.hooksPath`, `core.pager`, `diff.external`, `merge.tool`, `alias.*`) and test each with a marker-only payload. The positive is the marker file appearing.
+4. Validation: disposable repository in a scratch directory, marker-only `core.fsmonitor` payload, no production repos, no real credentials.

@@ -61,3 +61,14 @@ Operator rules:
 2. **Version-band fingerprinting matters.** The fix first shipped in 1.1.4; 1.2.0 was built without it and reintroduced the issue, so "everything before 1.2.1" is wrong. Check the exact version band, not just the major.
 3. **The read path is the second sink.** The fix validates the read path that reconstructs the stored filename the same way; grep for the read-side filename reconstruction and ask what it does with a traversal-bearing stored name.
 4. Validation: lab EverOS instance, synthetic traversal-bearing filenames, no production data.
+
+## December 8 follow-up: Stormkit `redirectsFile`/`headersFile` path traversal (CVE-2026-146835 / [GHSA-7x2q-475r-7vxc](https://github.com/advisories/GHSA-7x2q-475r-7vxc), medium, Stormkit < 2026.12.07.1)
+
+Stormkit before 2026.12.07.1 lets an authenticated app owner set `..` segments in `redirectsFile` or `headersFile`, and the deployment manifest parses the referenced file contents server-side. The attacker deploys a zip archive via `POST /app/deploy`; the parsed file contents are returned in the deployment manifest, exposing files like `/etc/hosts` and revealing file existence. The primitive is a deployment-manifest file read driven by a config field, not a direct upload path.
+
+Operator rules extending this page's file-upload and config-execution arm:
+
+1. **Deployment manifests are file-read sinks.** The advisory's primitive is a config field (`redirectsFile`, `headersFile`) that names a file the server parses and returns in the deployment manifest. Battery: set `redirectsFile` or `headersFile` to a traversal-bearing path (`../../etc/hosts`, absolute path), deploy a zip archive via `POST /app/deploy`, and confirm the file contents appear in the manifest. The positive is the file contents in the response.
+2. **The deployment manifest is a file-read oracle.** The advisory's primitive is a deployment manifest that returns parsed file contents; the fix validates the path before reading. Grep for deployment-manifest file reads and ask what the config field names; the positive is file contents in the response.
+3. **Version-band fingerprinting.** The fix shipped in 2026.12.07.1; check the exact version band, not just the major.
+4. Validation: lab Stormkit instance, synthetic traversal-bearing paths, no production data.
