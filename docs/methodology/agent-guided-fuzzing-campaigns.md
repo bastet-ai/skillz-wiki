@@ -1,8 +1,8 @@
 # Agent-guided fuzzing campaigns
 
-**Date**: 2026-07-02; updated 2026-08-26; updated 2026-10-21
+**Date**: 2026-07-02; updated 2026-08-26; updated 2026-10-21; updated 2026-12-08
 
-**Sources**: Trail of Bits, *Field reports from Patch the Planet*, *How we use /goal to find bugs in Patch the Planet*, *VMs won't contain cyber-capable agents*, and *Your AI agent fixed the bug, but what else did it change?*
+**Sources**: Trail of Bits, *Field reports from Patch the Planet*, *How we use /goal to find bugs in Patch the Planet*, *VMs won't contain cyber-capable agents*, *Your AI agent fixed the bug, but what else did it change?*, and *A patching playbook built from 500+ merged fixes*
 
 **Status**: Durable offensive operator workflow
 
@@ -439,9 +439,49 @@ product form.
 
 ## References
 
+- Trail of Bits: [A patching playbook built from 500+ merged fixes](https://blog.trailofbits.com/2026/12/08/a-patching-playbook-built-from-500-merged-fixes/)
 - Trail of Bits: [Field reports from Patch the Planet](https://blog.trailofbits.com/2026/07/02/field-reports-from-patch-the-planet/)
 - Trail of Bits: [How we use /goal to find bugs in Patch the Planet](https://blog.trailofbits.com/2026/07/28/how-we-use-goal-to-find-bugs-in-patch-the-planet/)
 - Trail of Bits: [Introducing Patch the Planet](https://blog.trailofbits.com/2026/06/22/introducing-patch-the-planet/)
 - Trail of Bits: [VMs won't contain cyber-capable agents](https://blog.trailofbits.com/2026/08/26/vms-wont-contain-cyber-capable-agents/)
 - Trail of Bits: [Your AI agent fixed the bug, but what else did it change?](https://blog.trailofbits.com/2026/10/21/your-ai-agent-fixed-the-bug-but-what-else-did-it-change/)
 - PortSwigger: [Burp AT: What's new since Black Hat](https://portswigger.net/blog/burp-at-whats-new-since-black-hat)
+
+---
+
+## December 8 follow-up: the patching playbook as a hunting surface
+
+**Source:** Trail of Bits, [A patching playbook built from 500+ merged fixes](https://blog.trailofbits.com/2026/12/08/a-patching-playbook-built-from-500-merged-fixes/) (December 8, 2026).
+
+The post is the operator-side synthesis of the same Patch the Planet initiative: 33,500 upstream commits checked for breakage, thousands of Codex sessions, and the `patching-bugs`, `regression-hunt`, and `review-walkthrough` plugins. It adds four concrete rules that transfer to any hunting workflow.
+
+### Threat-model-first triage (close weak findings before patching)
+
+The playbook's first step is a threat model that maps the library's security goals, attacker-controlled inputs, and trust boundaries to concrete vulnerability classes, then sets scope and evidence requirements. For an authorized review, this is the same gate as the goal-contract section above: draft the threat model, review its assumptions, confirm supported deployments and exclusions with a maintainer or owner, commit it as `THREAT_MODEL.md`, and triage findings against it. The liboqs example is the pattern: 7 of 22 candidate findings removed, 5 more downgraded, before any patch work. For a bug hunter, the same gate applies to your own report: if the threat model says the finding has no security effect (wrong validation result with no downstream impact), close it rather than patching it.
+
+### Reproduce-before-patch, with a separate confirming agent
+
+`patching-bugs` runs the PoC on unmodified code and asks a **separate agent** to confirm the result. If the bug does not reproduce, it stops without writing a patch. The operator rule: never accept a fix claim without a reproducer that fails on the baseline. For a hunter, this is the same three-arm proof from the October 21 follow-up, now with the revert arm made explicit: original code fails, patched code passes, revert fails again.
+
+### Regression-hunt with a preserved-behavior list
+
+The playbook's regression-hunt step flags a problem only when a real build shows the behavior worked before the fix and breaks after it, and a second agent can make it happen again. The key input is a file that defines what must keep working (core user functionality, preserved behavior), recorded in `AGENTS.md`, `PATCHING_GUIDELINES.md`, or the project's existing documentation. For a hunter, the preserved-behavior list is the same as the "what must not break" checklist: if your fix claim is "the parser now rejects the malformed input," the preserved-behavior list is "the parser still accepts the valid inputs and the error path still returns the right status code."
+
+### Review-walkthrough as a guided diff review
+
+`review-walkthrough` turns the final diff into a guided review with explanations and findings beside the relevant code. The playbook's framing: shape the patch for the project (follow contribution rules, group fixes by security theme), run review-walkthrough, resolve findings, then submit the evidence. For a hunter, the same pattern applies to your own PoC: the diff is the artifact, the guided review is the pre-submission checklist, and the evidence bundle is the submission.
+
+### The base rate, now with a number
+
+The October 21 follow-up cited ~16% regression rate across 130+ merged PRs. The December 8 post adds the full-initiative number: 500+ merged fixes, 33,500 upstream commits checked for breakage. The operator takeaway is unchanged but the denominator is now explicit: agent-authored patches are a known-defect-rate surface, and the fix diff itself is a fresh hunting surface.
+
+### The four-step workflow (threat model -> reproduce -> regress -> review)
+
+The playbook's core loop, in order:
+
+1. **Threat model** (`$threat-model`): map security goals, attacker-controlled inputs, trust boundaries; triage findings against it; commit as `THREAT_MODEL.md`.
+2. **Reproduce and verify** (`patching-bugs`): separate agents reproduce the bug, confirm it, write the fix, verify the repair against baseline/patched/reverted code.
+3. **Regression check** (`regression-hunt`): define preserved behavior, run the check, resolve confirmed regressions and add tests.
+4. **Guided review** (`review-walkthrough`): shape the patch, run the walkthrough, resolve findings, submit with evidence.
+
+For a bounty-swarm operator, this is the same step-to-step fixed-schema discipline from the October 21 follow-up, now with a named four-step loop and a named artifact per step (`THREAT_MODEL.md`, `PATCHING_GUIDELINES.md`, the regression report, the walkthrough).
