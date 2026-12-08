@@ -107,3 +107,27 @@ Operator-facing deltas from the role leg:
 - **Two install verbs, one shared defect shape, second confirmation in ~4 hours.** When a class lands twice in one day on sibling commands of the same CLI, treat the whole command surface as the audit unit: for ansible-galaxy that means role install, collection install, and the `requirements.yml`-driven batch path all get the manifest-field-to-output-path inventory. Same-day repeat is also a strong signal more CNA advisories are coming for this codebase; re-sweep ansible-core entries against this page before the next triage pass.
 - **Delete-then-write is the headline verb here, no `--force` needed**: the role leg only deleted under `--force`; the collection leg deletes the colliding directory as normal install behavior. On automation hosts (CI runners, AWX/Execution Environments, devcontainers) the deleted-directory-plus-attacker-files sink under the invoking user is the report; prove with a scratch directory you created, never real paths.
 - **Identifier-grammar validation is the missing control class**: collection `namespace`/`name` have a documented grammar (`[a-z0-9_]+`, `.`-separated pair) that the installer never enforced. Generic audit rule: whenever a tool derives an output path from a manifest field that has a *published grammar*, test whether the installer validates against the grammar or only concatenates; grammar-check closes traversal for free, containment-on-raw-template does not.
+
+## December 7 follow-up: Morgan mirror, the package-index filename and URL are the traversal carrier (GHSA-c57w-9q2x-54pc / CVE-2026-77284, high, Morgan <= 0.14.4, fixed 0.15.0)
+
+Morgan's `mirror` command trusts the `filename` and `url` fields returned by a package index without validation. A malicious or compromised index, or a network attacker able to tamper with index responses, can supply a filename containing path separators or `..`, or a non-HTTP download URL, causing Morgan to write attacker-controlled content to arbitrary locations outside the index directory.
+
+When mirroring, Morgan reads the PEP 691 Simple API JSON from the configured index and, for each file, builds a destination path by joining the index path, the package name, and the index-supplied filename:
+
+```python
+filepath = os.path.join(self.index_path, requirement.name, fileinfo["filename"])
+```
+
+The filename is used as-is. A crafted filename such as `../../evil-1.0.tar.gz` survives `packaging`'s sdist/wheel filename parsing and directs the subsequent download to write outside the intended directory. Because the write can target files such as a user's shell profile, a cron directory, or a Python `site-packages` directory, this can escalate to arbitrary code execution with the privileges of the user running the mirror. Separately, the download step honors whatever scheme the index provides in the `url` field: a `file://` URL causes Morgan to copy a local file into the index, disclosing its contents.
+
+Exploitation requires control of, or the ability to tamper with, the package index that the victim mirrors from. Deployments that mirror from the default index (pypi.org) over HTTPS are not exposed to arbitrary third parties, since PyPI validates its own filenames and TLS prevents tampering; the risk applies to users mirroring from untrusted, internal, or third-party indexes, or facing a man-in-the-middle.
+
+The fix (0.15.0): (1) rejects filenames that contain path separators (`/`, `\\`), the Windows drive and NTFS alternate-data-stream separator (`:`), NUL bytes, or that consist only of dots, before building the target path; (2) adds a containment check: the resolved target path (`os.path.realpath`) must remain inside the package's directory within the index (`os.path.commonpath`), independent of platform-specific path quirks; (3) restricts download URLs to the `http` and `https` schemes.
+
+Operator rules extending this page's manifest-field-to-output-path family:
+
+1. **The index-supplied filename is the traversal carrier.** The `filename` field from the PEP 691 Simple API JSON is used as-is in `os.path.join(self.index_path, requirement.name, fileinfo["filename"])`. Battery: send a crafted filename with `../`, `/`, `\\`, `:`, NUL, and dots-only; diff the resolved path. Any divergence proves the filename is identifier material, not a bound parameter.
+2. **The index-supplied URL is the scheme-blind fetch sink.** The `url` field is honored as-is; a `file://` URL causes Morgan to copy a local file into the index, disclosing its contents. Battery: send a `file://` URL and confirm the local file is copied into the index.
+3. **The containment check is on the resolved path, not the raw template.** The fix adds `os.path.realpath` + `os.path.commonpath` containment, independent of platform-specific path quirks. Audit rule: whenever a tool derives an output path from a manifest field, check whether containment is validated against the **resolved** path or only the raw template.
+4. **The index is the trust boundary.** Exploitation requires control of, or the ability to tamper with, the package index that the victim mirrors from. Deployments that mirror from the default index (pypi.org) over HTTPS are not exposed to arbitrary third parties; the risk applies to users mirroring from untrusted, internal, or third-party indexes, or facing a man-in-the-middle.
+5. **Validation boundary:** lab Morgan instance, synthetic package index, synthetic files; never target production indexes or real files.

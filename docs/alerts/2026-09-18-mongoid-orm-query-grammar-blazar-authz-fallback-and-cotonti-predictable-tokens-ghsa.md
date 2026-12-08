@@ -535,3 +535,26 @@ Operator rules extending this page's identifier-position family:
 2. **Object-filter `prefix` fields are identifier positions.** Any filter parameter whose name suggests a column prefix (`prefix`, `filter`, `where`, `search`, `scope`) is a candidate identifier-position injection. Send the same grammar battery as the `tableName`/`columnName` legs on this page (balanced quotes, UNION, double-quote breakout) and diff.
 3. **The share-token-vs-admin-session differential is the proof.** Run the same crafted `prefix` under both identities; if the share-token response differs from the admin response (or is identical), the share token is not a scope boundary. Report the exact route, the exact `prefix` value, and the row-count/error differential.
 4. Validation: your own Umami instance or a disposable analytics deployment, synthetic websites and synthetic filter values, one marker row per proof. Never read real analytics data.
+
+## December 7 follow-up: express-restify-mongoose NoSQL injection via unfiltered $where/$function/$accumulator (GHSA-5r4m-2pw8-7gvw / CVE-2026-85281, high, express-restify-mongoose all versions through latest, tested against 8.x)
+
+express-restify-mongoose accepts arbitrary MongoDB query operators from HTTP query parameters without sanitization. An unauthenticated remote attacker can inject `$where` (or `$function`/`$accumulator` in aggregate contexts) to execute server-side JavaScript on the MongoDB instance, enabling denial of service via `sleep()`, boolean-based data exfiltration of any field value, and authentication bypass.
+
+The `query` parameter is parsed from the HTTP request's URL query string in `src/middleware/prepareQuery.ts`:
+
+```typescript
+req.erm.query = getQueryOptionsSchema({ allowRegex: options.allowRegex })
+  .parse(req.query || {});
+```
+
+The Zod schema `z.record(z.unknown())` accepts ANY key including `$where`/`$function`/`$accumulator`. The `$regex` operator is the ONLY operator checked. `$where`, `$function`, and `$accumulator` pass through unchecked. Mongoose's `sanitizeFilter` option (which blocks `$where`) is OFF by default and not enabled by express-restify-mongoose.
+
+The REST endpoints (`GET /api/v1/<Model>`) are public by default -- express-restify-mongoose does not add authentication middleware. Any remote client can send a crafted `query` parameter.
+
+Operator rules extending this page's query-grammar family:
+
+1. **The `query` parameter is an identifier position.** The `query` parameter is parsed from the HTTP request's URL query string and passed directly to Mongoose `.where()`. Battery: send `GET /api/v1/User?query={"$where":"sleep(5000)"}` and diff response timing; any 5-second delay proves the `$where` operator is evaluated server-side.
+2. **The `$regex` check is the only operator checked.** The Zod schema `z.record(z.unknown())` accepts ANY key including `$where`/`$function`/`$accumulator`. Battery: send `$where`, `$function`, `$accumulator`, `$regex`, and a benign control; diff response timing/errors. Any divergence proves the operator is identifier material, not a bound parameter.
+3. **The REST endpoints are public by default.** express-restify-mongoose does not add authentication middleware. Battery: send the crafted `query` parameter with no Authorization header; if the endpoint returns 200, the `query` parameter is unauthenticated.
+4. **The `sanitizeFilter` option is OFF by default.** Mongoose's `sanitizeFilter` option (which blocks `$where`) is OFF by default and not enabled by express-restify-mongoose. Audit rule: on any Mongoose-based REST library, check whether `sanitizeFilter` is enabled; if not, the `query` parameter is a blind SQLi surface.
+5. **Validation boundary:** lab express-restify-mongoose instance, synthetic collections; never target production collections or real user data.
