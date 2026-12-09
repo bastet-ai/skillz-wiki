@@ -97,3 +97,15 @@ Confirm all of these before reporting exposure:
 6. Record TAR member names, selected decoder, Ray/PyTorch versions, worker identity, the API call that triggers decoding, and marker timing.
 
 A strong finding proves **attacker-influenced WebDataset shard -> extension-dispatched default decoder -> unsafe Python object load -> inert side effect in the Ray worker**. Do not publish a weaponized pickle, read credentials, or use outbound callbacks. Distinguish this WebDataset code path from the earlier Parquet Arrow-extension advisory: fixing or negatively testing one does not prove the other is safe.
+
+## December 9 follow-up: Ray Data `read_numpy` deserialization via hardcoded `allow_pickle=True` (GHSA-3pfc-79r8-p8r7 / CVE-2026-126195, high, ray < 2.57.0, fixed 2.57.0)
+
+Ray Data's `NumpyDatasource` used by the public `ray.data.read_numpy()` API calls `numpy.load()` with `allow_pickle=True` unconditionally on file contents, causing Python pickle streams embedded in object-dtype `.npy` files to be deserialized and executed. Because `allow_pickle=True` is bound before `**numpy_load_args` is forwarded, callers cannot restore NumPy's safer `allow_pickle=False` default through the public API; passing `allow_pickle=False` instead raises `TypeError`. An attacker who controls the `.npy` file (or the object-dtype array) can execute arbitrary Python code in the Ray worker.
+
+Operator rules:
+
+1. **`read_numpy` is a pickle sink.** Any Ray Data pipeline that calls `ray.data.read_numpy()` on attacker-influenced `.npy` files is a deserialization surface. Battery: craft an object-dtype `.npy` with a pickle gadget in the object array, call `ray.data.read_numpy()`, and confirm the sentinel file is created.
+2. **The `allow_pickle=False` kwarg is a dead end.** Passing `allow_pickle=False` raises `TypeError` because the kwarg is bound before `**numpy_load_args` is forwarded. Do not trust the kwarg; grep the Ray source for `allow_pickle` and confirm the binding order.
+3. **The fix is in Ray 2.57.0; the current stable default is unaffected.** Test the exact Ray version; do not assume the guard is effective.
+
+Validation boundary: disposable Ray worker, inert marker payloads (file write of a nonce), never on shared clusters. Do not read real datasets, notebooks, or model weights.

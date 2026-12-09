@@ -86,3 +86,15 @@ Operator rules:
 3. **The fix is in 8.24.10 / 9.12.2; the current stable default is unaffected.** Test the exact Mongoose version; do not assume the guard is effective.
 
 Validation boundary: lab Mongoose app, synthetic `select: false` field; never read production data.
+
+## December 9 follow-up: Mongoose `sanitizeProjection` still leaks through expression and cast-error forms (GHSA-5554-xpxf-j3jr / CVE-2026-142597, medium, Mongoose 5.13-7.x / 8.0.0-8.24.9 / 9.0.0-9.12.1)
+
+The December 4 follow-up above covered `select: false` leakage through projection forms. This advisory is the sibling leg: `sanitizeProjection` is meant to make untrusted projections safe by converting projection values to numbers, but in Mongoose 5.13 through 7.x it only converted values that were **strings**. Projection values that are objects or arrays are aggregation expressions in MongoDB 4.4+ and were passed to MongoDB unchanged, so an attacker who controls projection values can still read any field under a different key: `{ name: { $concat: ['$password'] } }` copies the password into `name`, `{ name: ['$$ROOT'] }` returns the entire document, `{ name: { $meta: 'indexKey' } }` reads index/sort key values, and `{ name: { $function: { body: 'function(p) { return p; }', args: ['$password'], lang: 'js' } } }` runs server-side JavaScript in the MongoDB query engine (default-enabled). Separately, if casting an `$elemMatch` projection failed, Mongoose silently dropped the **entire** projection (`Query#_castFields()` returned the cast error instead of throwing; `_optionsForExec()` stored it as the projection; `_fieldsForExec()` ignored it), so the query returned every field including `select: false` fields, with or without `sanitizeProjection`.
+
+Operator rules:
+
+1. **`sanitizeProjection` is a string-only guard.** Any projection value that is an object or array is an aggregation expression and passes through unchanged. Battery: on any Mongoose app with `sanitizeProjection` enabled, submit `{ name: { $concat: ['$password'] } }`, `{ name: ['$$ROOT'] }`, `{ name: { $meta: 'sortKey' } }`, and `{ name: { $function: { body: 'function(p) { return p; }', args: ['$password'], lang: 'js' } } }` and confirm the `select: false` field is not returned.
+2. **`$elemMatch` cast errors drop the whole projection.** `select({ name: { x: 1, $elemMatch: { $eq: 'test' } } })` returns every field. Probe: submit a malformed `$elemMatch` projection and confirm the response includes `select: false` fields.
+3. **The fix is in 6.13.13 / 7.8.14 / 8.24.10 / 9.12.2; the current stable default is unaffected.** Test the exact Mongoose version; do not assume the guard is effective.
+
+Validation boundary: lab Mongoose app, synthetic `select: false` field; never read production data.
