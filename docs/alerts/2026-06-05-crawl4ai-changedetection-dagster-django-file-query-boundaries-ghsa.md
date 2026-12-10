@@ -151,3 +151,13 @@ The Nov 30 16:01Z coordinated wave (same 0.8.7 fix line as the JWT-key follow-up
 Validation rails unchanged: lab Crawl4AI Docker API only, synthetic marker files, owned callbacks, marker-only output.
 
 - GitHub Advisory Database: [GHSA-365w-hqf6-vxfg / CVE-2026-56266](https://github.com/advisories/GHSA-365w-hqf6-vxfg)
+
+## December 10 follow-up: Crawl4AI Docker API body-size limit only checks Content-Length (GHSA-qg4g-7745-xjfg / CVE-2026-145585, high, <=0.9.5, fixed 0.9.6)
+
+The Docker API server's `BodySizeLimitMiddleware` enforces `limits.max_body_bytes` against the `Content-Length` header only. A request with `Transfer-Encoding: chunked` and no `Content-Length` (or a small/forged `Content-Length`) bypasses the cap, and an authenticated caller can stream an oversized body to endpoints like `POST /crawl`, exhausting memory and stopping the single-worker API. The fix line is 0.9.6.
+
+Operator check on any Crawl4AI Docker API deployment: send a chunked-transfer `POST /crawl` (or the equivalent endpoint) with a body larger than the configured `max_body_bytes` and confirm the server rejects it. If it accepts and the worker stalls or the process OOMs, the limit is header-only. Enumerate every request-body-bearing endpoint (`/crawl`, `/crawl/job`, `/llm/job`, `/screenshot`, `/pdf`, `/html`) and verify the body-size check runs on the actual streamed bytes, not just the declared length.
+
+Validation rails unchanged: lab Crawl4AI Docker API only, synthetic marker bodies, marker-only output.
+
+- GitHub Advisory Database: [GHSA-qg4g-7745-xjfg / CVE-2026-145585](https://github.com/advisories/GHSA-qg4g-7745-xjfg)
