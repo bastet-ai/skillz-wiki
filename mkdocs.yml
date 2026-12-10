@@ -78,6 +78,7 @@ nav:
       - Reconnaissance: methodology/reconnaissance.md
       - Large-Scale Reconnaissance: methodology/large-scale-reconnaissance.md
       - Weak Public-Key Recon: methodology/weak-public-key-recon.md
+      - orjson JSON Boundary Testing: methodology/orjson-json-boundary-testing.md
       - Client-Side Analysis: methodology/client-side-analysis.md
       - CSS Sanitizer and Host-UI Boundary Testing: methodology/css-sanitizer-host-boundary-testing.md
       - XSS Payload Hiding in HTML Tag Names (WAF Bypass): methodology/xss-tag-name-payload-hiding-waf-bypass.md
