@@ -147,3 +147,15 @@ Operator notes:
 2. Distinguish engines in every report: default-loader deployments pin the validated IP and are unaffected; only the Playwright path breaks pinning by delegating fetch to the browser.
 3. Fixed in 0.11.1. On a corrected build, re-run the alternating-answer fixture and confirm every browser request is intercepted/validated or the resolved address is pinned at browser transport level.
 4. Scope to the deployment's own route map: if the browser container has no internal routes, report the precondition honestly; never probe unrelated internal services to find one.
+
+## December 10 follow-up: URL query parameters are state-changing input (GHSA-vmv4-587g-282m / CVE-2026-140117)
+
+Open WebUI treated URL query parameters as the user's own intent because they arrived in the user's own window. A top-level navigation from another site produces exactly that window, so a signed-in user who opens an attacker-supplied link had a note created in their account (`/note?title=...&content=...`) or an attacker-chosen prompt submitted as them (`/chat?prompt=...`), with no confirmation dialog and no same-site cookie protection. Each prompt link also spends the deployment's model capacity (measured at four provider calls per link: the prompt, generated title, follow-ups, tags). The content-fetch parameters additionally make the server request an attacker-chosen address on the user's behalf, subject to the existing address filter. Fixed in 0.12.0 (0ffd8696); affected from 0.1.124 (prompt) and 0.6.37 (note creation) through 0.11.4.
+
+Operator notes:
+
+1. Treat every state-changing route that reads query parameters as a cross-site write primitive. The attacker does not need to be logged in, does not need any account, and does not need to know anything about the instance: a single link in an email, chat message, or page the victim opens is enough.
+2. Distinguish parameter semantics: model/feature selectors that only apply on submit are fine; anything that fires on mount (note creation, prompt submission, content fetch) is a write. Confirmation dialogs or input-box placement (not auto-send) are the corrected pattern.
+3. Model-capacity spend is a real impact: an attacker-controlled prompt link can burn provider tokens on a shared deployment. Report it as a capacity-exhaustion vector, not just a content-write.
+4. The content-fetch parameters (`content_fetch`) are a separate SSRF sink: the server fetches the attacker-chosen URL on the user's behalf, subject to the address filter. This is the same redirect-hop/SSRF class as the earlier sections of this page, not a new boundary.
+5. Validate with an owned attacker page on a separate loopback address (genuinely cross-site), a signed-in low-privilege user, and a synthetic note/prompt marker. Confirm the note appears in the victim's account with no further interaction, and that the prompt link spends provider capacity. On a corrected build, confirm the confirmation dialog appears and the prompt lands in the input box instead of being sent.

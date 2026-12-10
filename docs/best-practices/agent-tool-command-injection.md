@@ -69,3 +69,14 @@ Assume any content fetched from the web or repos can contain attacker instructio
 - GitHub Advisory (CAI framework, `find` argument injection): https://github.com/advisories/GHSA-jfpc-wj3m-qw2m
 - GitHub Advisory (Claude Code, `find` command injection / approval bypass): https://github.com/advisories/GHSA-qgqw-h4xq-7w8w
 - GitHub Advisory (WebdriverIO BrowserStack service branch-name command injection): https://github.com/advisories/GHSA-5c46-x3qw-q7j7
+
+## December 10 follow-up: slash-command gates are not a security boundary (GHSA-8hwc-9vw4-p6q9 / CVE-2026-133286)
+
+Hermes Agent's messaging gateway accepted `/goal gate add <command>` from any chat user allowed to talk to the agent (no admin entry, no approval). The command was stored on the goal as a quality gate and the goal loop later ran it with `subprocess.run(command, shell=True, ...)` in the gateway process itself, outside the configured terminal backend (docker, ssh, modal, singularity). The terminal backend was not consulted. Fixed in 0.21.1 (v2026.9.7): on messaging platforms, `/goal gate add` now requires a sender listed in `allow_admin_from` (DMs) or `group_allow_admin_from` (groups) and is refused otherwise, including when no admin list is configured.
+
+Operator notes:
+
+1. Any slash command that stores a string and later executes it is a shell-injection sink, regardless of whether the sender is an admin. The gate is a UI affordance, not a security boundary.
+2. The terminal backend is a separate confinement layer. A command that runs in the gateway process (not the sandboxed backend) escapes that confinement. Grep for `subprocess.run(..., shell=True)` in the gateway/agent process, not just in the sandboxed tool layer.
+3. The fix pattern is an explicit allowlist of senders for the mutating command, not a confirmation prompt. Confirmation prompts are bypassable by the same prompt-injection class that bypasses tool approvals.
+4. Validate with a low-privilege allowed sender (not the operator), an inert marker command (e.g., `echo marker > /tmp/marker`), and a denied-sink recorder. Confirm the command runs in the gateway process, not the sandboxed backend, and that the sender is not required to be an admin.
