@@ -106,3 +106,31 @@ Preconditions: disposable Vikunja `2.3.0` plus a `2.4.0` patched control; two sy
 - [GHSA-569v-q83c-3j3g / CVE-2026-55067](https://github.com/advisories/GHSA-569v-q83c-3j3g)
 - [GHSA-f27p-pw2p-9pr4 / CVE-2026-54766](https://github.com/advisories/GHSA-f27p-pw2p-9pr4)
 - [GHSA-44v6-7fxq-vgf4 / CVE-2026-55064](https://github.com/advisories/GHSA-44v6-7fxq-vgf4)
+
+## December 10 follow-up: Devolutions PowerShell Universal five-leg wave, IDOR/authz drift across the variable, script-job, workflow-output, and published-folder planes (published 2026-12-10T15:33Z; PowerShell Universal 2026.2.0-2026.3.5)
+
+Five advisories in one release, all the same shape: an authenticated principal with a narrow read/execute permission reads or modifies a resource whose ID is supplied in the request body/query, with no ownership check. The route authorizes on the caller's own object (or no object at all); the body field selects the target.
+
+| Advisory | Endpoint | Unchecked field | Result |
+| --- | --- | --- | --- |
+| GHSA-8mx7-pvg9-3m5x / CVE-2026-149526 | variable read | variable name | Authenticated user with variable read permission retrieves the cleartext value of secret variables by name |
+| GHSA-p37v-x6x7-gh76 / CVE-2026-149527 | script job file upload | file ID | Authenticated user with script execution permission appends arbitrary content to another user's job input file |
+| GHSA-f3j6-5939-x46p / CVE-2026-149525 | workflow job output | job run ID | Authenticated user with workflow read permission reads the output of workflow jobs they are not authorized to view |
+| GHSA-c7rj-jx46-8xgp / CVE-2026-149524 | workflow job output | job ID | Same shape, job ID variant |
+| GHSA-gj6x-pvvh-m4wx / CVE-2026-149523 | published folder update | folder ID | Authenticated user with read-only published folder permission modifies published folder settings and exposes arbitrary server directories without authentication |
+
+Durable rules:
+
+- **ID-in-body-vs-route-vs-permission-scope is the three-way differential.** The route authorizes on the caller's own object (or no object); the body/query field selects the target; the permission scope is narrower than the field's blast radius. Battery: as a low-privilege principal, supply every ID-shaped field in the request body and query string and diff the response against the caller's own objects.
+- **Secret-bearing fields are the highest-value IDOR target.** The variable-read leg returns cleartext secret values; the script-job-upload leg writes to another user's file; the published-folder leg exposes arbitrary server directories. Enumerate every field that carries credential material (secrets, tokens, passwords, file paths) and test whether the read/write path re-checks ownership.
+- **The fix pattern is an ownership check on the body field, not a confirmation prompt.** PowerShell Universal 2026.3.6+ adds the check; the durable finding is the same shape as the Vikunja kanban legs: URL-scoped authorization passes, body-field mutation lands on a foreign-tenant object.
+
+Validation boundary: owned PowerShell Universal lab instance, two synthetic users (attacker/victim), marker variables, marker script-job input files, marker workflow job outputs, and a marker published folder. Never touch production variables, files, or folders.
+
+## December 10 follow-up: Unifiedtransform MarkController missing authorization (GHSA-6p67-67hw-rmr3 / CVE-2026-149509, medium, through 2.0)
+
+Any authenticated user can read grade sheets of arbitrary class sections by supplying arbitrary `class_id`, `section_id`, `course_id`, and `semester_id` query parameters to the MarkController. Students, guardians, accountants, or unassigned teachers all read every student's marks and final marks.
+
+Durable rule: **query-parameter-as-object-selector is the same IDOR shape as the body-field legs above**, the route authorizes on the caller's session, the query string selects the target. Battery: as a low-privilege principal, supply every ID-shaped query parameter and diff the response against the caller's own objects. The fix pattern is an ownership check on the selected object, not a confirmation prompt.
+
+Validation boundary: owned Unifiedtransform lab instance, two synthetic users, marker class sections, marker marks. Never touch production grades.

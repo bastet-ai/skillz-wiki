@@ -345,3 +345,15 @@ Operator rules extending this page's URL-policy family:
 2. **The control-peer-vs-data-peer differential is the proof.** The advisory's primitive is a server that answers the control connection from one address and the data connection from another. Battery: run a lab FTP server that returns a `227` with an owned callback IP, and diff the data-channel destination against the control-connection peer.
 3. **The client-side SSRF is the connector.** The attacker does not need to be on the network; the client (the Perl script, the FTP client, the agent) is the connector. This is the same shape as the diaspora* WebFinger and Zoraxy well-known-path legs on this page: the server-side check is satisfied, the client-side fetch is the SSRF.
 4. Validation: your own lab FTP server, an owned callback listener, and a synthetic `227` reply. Never dial real internal services from a production client.
+
+## December 10 follow-up: Multica ConnectVCS instance_url SSRF (GHSA-ch96-f2c3-vg2c / CVE-2026-149510, medium, 0.4.10-0.14.3)
+
+Multica's `ConnectVCS` handler lets workspace owners or admins send server requests to internal hosts by supplying an arbitrary `instance_url`. Attackers can target loopback, private, or cloud metadata addresses through GitLab and Forgejo token validation and use differing error responses to map reachable internal hosts and ports.
+
+Operator rules extending this page's URL-policy family:
+
+1. **Config-field SSRF is the same shape as the IdP-claim and WebFinger legs on this page.** The `instance_url` is a config field the caller supplies; the server dials it. Enumerate every config/settings field that carries a URL or host:port and substitute an owned callback for the host component.
+2. **Error-response differentials are the extraction oracle.** The advisory explicitly names differing error responses as the mapping mechanism; time/error differentials per port fingerprint internal services. Proof stays on owned callbacks plus at most localhost-class listeners you control on a lab pod.
+3. **Workspace-admin is the floor.** The attacker needs only workspace owner/admin permission, not root; the blast radius is the pod's network position. Report agent-tool SSRF with the injection-to-fetch chain shown end to end (owned callback proof from a poisoned page, no real metadata capture).
+
+Validation boundary: owned Multica lab instance, two synthetic workspace members, owned callback listener. Never dial real internal services from a production pod.

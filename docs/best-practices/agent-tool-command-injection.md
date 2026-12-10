@@ -80,3 +80,19 @@ Operator notes:
 2. The terminal backend is a separate confinement layer. A command that runs in the gateway process (not the sandboxed backend) escapes that confinement. Grep for `subprocess.run(..., shell=True)` in the gateway/agent process, not just in the sandboxed tool layer.
 3. The fix pattern is an explicit allowlist of senders for the mutating command, not a confirmation prompt. Confirmation prompts are bypassable by the same prompt-injection class that bypasses tool approvals.
 4. Validate with a low-privilege allowed sender (not the operator), an inert marker command (e.g., `echo marker > /tmp/marker`), and a denied-sink recorder. Confirm the command runs in the gateway process, not the sandboxed backend, and that the sender is not required to be an admin.
+
+## December 10 follow-up: tmuxinator, captured tmux pane paths are untrusted input (GHSA-p7h8-8q22-ggx2 / GHSA-8m7g-6vr4-xpwh / GHSA-w8gq-rvvv-77qh / GHSA-3rmp-8v7c-wjq8, CVE-2026-149555 / CVE-2026-149553 / CVE-2026-149554 / CVE-2026-149552, high, tmuxinator 0.10.0-3.4.2)
+
+Four distinct injection legs in `tmuxinator new`/`new_project_with_session` (`lib/tmuxinator/cli.rb`), all triggered by an attacker-controlled directory name or tmux window name in a cloned repository:
+
+1. **Control-character command injection** (CVE-2026-149555): captured pane paths are copied without rejecting control characters; a directory name with an embedded newline injects commands that `tmux send-keys` types into the shell.
+2. **ERB template injection** (CVE-2026-149553): captured session values are written without neutralizing ERB tags; a directory name or window name embedding `<%= ... %>` executes Ruby code as the victim when the project loads.
+3. **tmux format-sequence command injection** (CVE-2026-149554): unsanitized tmux format sequences; a directory or window name embedding `#(...)` is executed as a shell command by tmux when the project starts.
+4. **Shell metacharacter injection** (CVE-2026-149552): unescaped `pane_current_path` values are written into `cd` commands; a directory name embedding `;` or `$(...)` runs commands as the victim.
+
+Operator rules:
+
+- **Captured path/window metadata is untrusted input.** Any tool that reads `pane_current_path`, `window_name`, or directory names from a tmux session and writes them into a generated command (`cd`, `send-keys`, ERB template, tmux format string) is a shell-injection sink. Grep for `pane_current_path`, `window_name`, `Dir.pwd`, and `File.basename` in the tool's source.
+- **Newline injection is a distinct class.** A single `\n` in a captured path can terminate a line and start a new command; `;` and `$(...)` are the classic metacharacters. Test with a directory name like `foo;echo marker` and `foo\necho marker`.
+- **ERB and tmux format sequences are separate sinks.** `<%= %>` in a template file and `#(...)` in a tmux format string are both executable; a tool that sanitizes one but not the other has a bypass.
+- **The fix pattern is structured argv + escaping, not a confirmation prompt.** tmuxinator 3.4.3 rejects control characters and escapes values. Confirmation prompts are bypassable by the same prompt-injection class that bypasses tool approvals.
