@@ -77,3 +77,11 @@ Owned Fortinet lab (or customer-approved window) only: VM-based FortiGate/FortiA
 - Zipline quartet <4.8.0: dotted-vs-undotted case-sensitive extension-filter mismatch (126933), non-atomic maxViews counter race (126935), rate-limit bypass (126934), policy bypass (126932) (known allowlist-string-shape and check-then-increment race classes).
 - H3C ICG2000 single (thin), Kimi Code pair (low, thin), Dell DDPM TOCTOU, Dell OpenManage Ansible cert pair (known cert-validation class), PAN-OS GlobalProtect low-sev re-listings.
 - KEV unchanged (catalog 2026.11.10, 1779, cveID-set sha 7d4f91a8). **None of the 64 Fortinet CVEs are KEV-listed** = head-start watch; FortiMail 126147/126262/126259 are the likeliest KEV candidates given the Oct FortiMail ITW precedent.
+
+## December 10 follow-up: FortiAnalyzer/FortiManager improper authentication (CVE-2026-147577 / GHSA-x8ww-qjvr-29h7, critical, FortiAnalyzer/FortiManager 8.0.1-8.0.2 and 7.6.8)
+
+CISA KEV'd 2026-12-10 (due 2026-12-13, forensic triage Yes, CWE-287): an unauthenticated attacker executes unauthorized code or commands via crafted HTTP or HTTPS requests on FortiAnalyzer and FortiManager. Same shape as the Nov-12 wave's FortiAnalyzer/FortiManager legs (unauth HTTP/HTTPS → code exec), now KEV-confirmed.
+
+- Durable axis: **FortiAnalyzer/FortiManager HTTP(S) is a standing unauthenticated RCE surface.** The Nov-12 wave already documented the OFTP collector port and config-generator as RCE sinks; this KEV confirms the HTTP(S) management path is the same class. On any FortiAnalyzer/FortiManager deployment, fingerprint the HTTP(S) management interface and confirm whether the auth gate is applied to the specific route family.
+- Operator reading: fingerprint FortiAnalyzer/FortiManager version and the HTTP(S) management interface; test whether the auth gate is applied to the specific route family. A 200 with command-execution evidence is the finding.
+- Validation boundaries: lab FortiAnalyzer/FortiManager only, synthetic crafted HTTP/HTTPS requests, no production config changes.
