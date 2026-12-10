@@ -115,3 +115,21 @@ Do not attempt live credential capture or MITM against users. If active proof is
 - CISA KEV stayed on catalog `2026.06.01` with CVE-2024-21182 already reflected in the previous middleware boundary update.
 - ProjectDiscovery published a Neo agent-architecture engineering post; it reinforces existing agentic DAST planning/execution/verification guidance but did not require a new wiki page this hour.
 - PortSwigger stayed on the Top 10 web hacking techniques of 2025; GitHub Security Blog stayed GHES signing-key rotation / IR-oriented; Trail of Bits stayed on older zizmor material; Disclosed stayed lander-only.
+
+## Follow-up: FAB session-table bypass via pluginsv2 (2026-12-10)
+
+Source: [GHSA-9mh2-gx7f-f539](https://github.com/advisories/GHSA-9mh2-gx7f-f539) / CVE-2026-141357 (Apache Airflow FAB auth manager, fixed in apache-airflow-providers-fab 3.12.0).
+
+With the FAB auth manager and an Airflow 2 style plugin mounted at `/pluginsv2`, sessions opened at `/pluginsv2` are signed-cookie sessions not stored in the session table. A password reset, logout, or the session's maximum lifetime did not end them, so someone already holding such a cookie kept obtaining API tokens for the user.
+
+Operator check:
+
+1. Enumerate Airflow 2 style plugins mounted at `/pluginsv2` (and any other custom mount points).
+2. Log in through the plugin path, capture the session cookie, then perform a password reset or logout through the normal Airflow UI/API.
+3. Reuse the captured cookie against the API. A vulnerable result is a successful API token or session response after the reset/logout, proving the cookie bypasses the session table.
+
+Rules:
+
+- Session-table-backed revocation (logout, password change, max lifetime) only covers sessions the table actually tracks. Signed-cookie sessions minted by plugin mounts are outside that invariant.
+- Enumerate mount points before theorizing around session revocation. A plugin mounted at a non-standard path is a separate session-issuance surface.
+- Do not assume the UI logout replays the same revocation path as the API. Test both.
