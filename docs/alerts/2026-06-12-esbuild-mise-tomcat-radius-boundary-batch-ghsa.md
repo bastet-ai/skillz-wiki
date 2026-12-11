@@ -356,3 +356,15 @@ Durable axes:
 3. **The `?worker` magic param is a route family that skips the generic middleware stack.** The battery for any Vite dev server: enumerate the magic query params and check each against every file-access gate. The June 12 leg (`?vite-wasm-instance`) is the sibling: a magic param that reads the file before any `server.fs` check.
 
 Validation boundary: lab Vite dev server with a synthetic file outside `server.fs.allow`, no real project secrets; never capture real project files.
+
+## December 11 follow-up: IIS path-equivalence KEV, ASP.NET Forms authentication + configuration-based access restrictions (CVE-2026-105519, CWE-41, added 2026-12-10, due 2026-12-13, forensic triage Yes)
+
+CISA KEV'd an IIS path-equivalence bug: an unauthenticated attacker executes code over the network when the affected application uses ASP.NET Forms authentication and configuration-based access restrictions on a protected endpoint. The CISA wording is deliberately narrow: the exploit requires the application to use ASP.NET Forms auth and a config-based access restriction on a protected endpoint, so the operator question is not "is IIS exposed" but "does this application use ASP.NET Forms auth and a config-based access restriction on a protected endpoint".
+
+Durable axes:
+
+1. **Path equivalence is the Windows path-equivalence class, now KEV-confirmed on IIS.** The June 12 page's Vite `server.fs.deny` leg (`file::$DATA` ADS and 8.3 short names) is the same class: the deny matcher normalizes neither ADS forms nor 8.3 short names, while Windows resolves both back to the denied file. The full probe set for any allow/deny gate on Windows is backslash separators, `\\?\` extended-length, `\\.\` device namespace, drive-prefix confusion, UNC, ADS `::$DATA`, 8.3 short names, and UTF-8 overlongs. One matcher miss in any class defeats the whole list because matching runs on the pre-OS-normalization spelling.
+2. **ASP.NET Forms authentication + config-based access restriction is the named precondition.** On any internet-exposed IIS/ASP.NET Forms estate, fingerprint the exact build and the config-based access restriction (web.config `<location>` / `<authorization>` / `<system.web>` / `<system.webServer>` / `<security>`) on the protected endpoint, then battery the path-equivalence spellings against the protected endpoint. The exploit requires the application to use ASP.NET Forms authentication and configuration-based access restrictions on a protected endpoint, so the report item is the exact build string and the config-based access restriction, not the IIS version string.
+3. **Forensic triage Yes means CISA expects artifacts on compromised IIS estates.** The KEV entry is a forensic-triage-Yes entry, so on any IIS estate engagement, the report item is the exact build string and the config-based access restriction, and the forensic-triage-Yes flag means CISA expects artifacts on the box.
+
+Validation boundary: lab IIS/ASP.NET Forms install with a synthetic protected endpoint, synthetic canary file, never the real `.env` or production config. Positives: canary bytes in the response; fixed-version negative control on both spellings.
