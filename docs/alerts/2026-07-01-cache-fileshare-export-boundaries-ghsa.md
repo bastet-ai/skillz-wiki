@@ -60,3 +60,14 @@ These advisories are durable for operators because they expose recurring validat
 - Lead with the boundary crossed: **preview header to shared cached response**, **WebDAV verb to file mode bypass**, **share-token counter to concurrent over-redemption**, **log path to outside file**, or **export symlink to pod-local file**.
 - Include versions, cache/proxy topology, exact route or protocol, decision table, canary labels, and patched negative controls.
 - Keep impact claims bounded. Do not claim account takeover, secret theft, or cluster compromise unless the authorized lab demonstrates that specific downstream effect with disposable accounts and canaries.
+
+## December 11 follow-up: middleware-if-unless route-cache collision (GHSA-qh3v-q696-68m4 / CVE-2026-85710, high, middleware-if-unless v1.6.0)
+
+`fastHashEndpoints()` computes router cache keys using only the endpoint array's length, first element, and last element. Two arrays that share the same length, first, and last endpoints but differ in any middle element produce an identical cache key. When a consuming application calls `auth.unless()` twice under the same factory instance with such colliding arrays, the second call retrieves the stale router built for the first call. In `unless` mode this causes the middleware wrapper to invoke `next()` instead of the protected middleware for routes that should be guarded, achieving a full authentication bypass over the network without any credentials.
+
+Operator rules:
+
+- **Cache-key construction from a partial projection of the input is a standing bug shape.** For any router/middleware cache that keys on a subset of the input (length + first + last, or any other projection), enumerate the inputs that collide on the same key. Battery: call the same factory twice with arrays that share length/first/last but differ in the middle; the positive is the second call returning a stale router that evaluates the wrong routes.
+- **Stale-router reuse is a cross-context authz drift.** The second `auth.unless()` call inherits the first call's router, so routes that should be guarded are not. Battery: plant a canary route in the middle of the second array; the positive is the canary returning 200 (or the wrong status) instead of the expected 401.
+- **Grep fingerprint:** `fastHashEndpoints`, `cache.get` with a key derived from a partial projection, `router.lookup` against a cached router.
+- **Proof boundary:** lab middleware-if-unless with disposable endpoint arrays; never target production routers.

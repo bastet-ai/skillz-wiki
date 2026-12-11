@@ -491,3 +491,13 @@ Operator rules extending this page's agent-tool-policy and file-fetch arm:
 4. **Presence-only authorization is a standing bug shape.** For any Istio/Envoy/service-mesh authorization policy that matches on header presence (`Authorization: *`) without validating the token or the caller principal, every in-mesh pod with a mounted ServiceAccount token satisfies the rule. Battery: present a non-empty `Authorization` header with no valid token and no `kubeflow-userid`-style identity header; the positive is the request reaching the target.
 
 Validation boundaries: disposable webhook receivers, owned canary delegations, lab instrumentation harnesses, lab Istio clusters; never read host files, execute commands, or probe internal services beyond the owned fixture.
+
+## December 11 follow-up: deja-vu agent-config backup permissions and session-ID command injection (GHSA-x885-hr98-9crg / CVE-2026-85991, medium, deja-vu <= 0.12.0)
+
+Two deja-vu trust-boundary defects. (1) `deja install` creates long-lived `.bak` copies of agent configuration files with mode `0644`, and creates new agent config files with mode `0644`. These files can contain API keys in existing `mcpServers.*.env` blocks, exposing credentials to other local users on multi-user systems. (2) `deja resume` builds commands from session IDs read from transcript files or SQLite stores without validating the ID. A crafted ID can inject extra arguments into the harness under `--exec`, or shell syntax into the command printed for the user to paste.
+
+Operator rules:
+
+- **Agent-config backup files are a standing credential-leak channel.** For any agent tool that creates `.bak` snapshots or new config files, enumerate the file modes and confirm they are `0600` (owner-only). Battery: run the install/backup command, then `stat` the `.bak` file; the positive is mode `0644` (or looser) on a file that contains credentials. Grep fingerprint: `backupOnce`, `writeIfChanged`, `.bak`, `os.WriteFile` with mode `0644`.
+- **Session IDs are untrusted argv/shell inputs.** For any agent tool that reads session IDs from transcript files or SQLite stores and passes them into a command, enumerate the sink (`--exec` argument injection, shell syntax in printed command, leading-dash flag injection). Battery: plant a session ID with `--dangerously-skip-permissions` or `x; <command>`; the positive is the harness receiving the extra argument or the shell executing the injected command. Grep fingerprint: `resumeCommand`, `formatResumeCommand`, `strings.Fields` on the session ID.
+- **Proof boundary:** lab deja-vu with disposable agent configs and synthetic session IDs; never read host files or execute commands beyond the owned fixture.
