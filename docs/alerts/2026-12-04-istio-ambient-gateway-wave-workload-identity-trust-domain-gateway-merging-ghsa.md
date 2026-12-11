@@ -84,3 +84,14 @@ Operator rules:
 ## Validation boundaries
 
 All proofs in this page are lab-only, synthetic, and marker-only. Never validate production data, never collect real tokens, never mutate live resources.
+
+## December 11 follow-up: Kubeflow Model Registry Istio AuthorizationPolicy presence-only match (GHSA-r7g8-78wq-m666 / CVE-2026-63631, critical, 3.3)
+
+The Kubeflow Model Registry core REST server performs no authentication or authorization of its own. It never reads the caller identity; the only `Authorization` reference anywhere in the server is a CORS allowlist. Tenancy is meant to be enforced by deploying one Model Registry per profile namespace and by the Istio AuthorizationPolicy shipped in `options/istio`. That policy contains a rule that allows any request carrying a non-empty `Authorization` header as long as it does not also carry a `kubeflow-userid` header, with no constraint on the caller principal or source namespace, and the project ships no RequestAuthentication to validate the token. Because Istio ALLOW policies are additive, this rule widens access past the per-namespace owner-only baseline: any pod in any namespace can present its own ServiceAccount token, omit the `kubeflow-userid` header, and reach another tenant's Model Registry to read, modify, and remove its registered models, versions, and artifacts. The core server has no application-layer authorization; the generated router installs only a logger and a CORS handler; the one custom middleware rejects null bytes only.
+
+Operator rules:
+
+1. **Presence-only AuthorizationPolicy is a standing bug shape.** For any Istio/Envoy/service-mesh authorization policy that matches on header presence (`Authorization: *`) without validating the token or the caller principal, every in-mesh pod with a mounted ServiceAccount token satisfies the rule. Sweep every AuthorizationPolicy rule that matches on header presence against the actual enforcement path, not the policy YAML.
+2. **The core server has no application-layer authorization.** The only `Authorization` reference in the server is a CORS allowlist; the one custom middleware rejects null bytes only. Sweep the server's middleware chain for the absence of a caller-identity check.
+3. **No RequestAuthentication resource exists in the manifests.** The bearer token is never validated. Sweep the manifests for a RequestAuthentication resource; its absence means the token is decorative.
+4. **Validation boundary:** lab Istio cluster, synthetic AuthorizationPolicy with presence-only match, marker-only canary; never validate production data.
