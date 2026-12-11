@@ -70,3 +70,56 @@ Preconditions: an authorized lab OpenMetadata instance on an affected version (D
 
 - The androidqf and MVT path-traversal advisories are useful for forensic-tool hardening but do not add durable pentest/red-team operator guidance for the public Skillz surface.
 - The Klever-Go read-only execution side-effect advisory is interesting for blockchain VM reviews, but it is too ecosystem-specific for a standalone Skillz page until a broader smart-contract VM boundary pattern emerges.
+
+## December 11 follow-up: Magnolia DX Core / CMS FreeMarker email-template SSTI to RCE (GHSA-fq74-298c-mfgx / CVE-2026-141170)
+
+Magnolia DX Core and Magnolia CMS Community Edition render email templates through FreeMarker with no sandbox restriction, so an unauthenticated remote attacker can execute arbitrary code on the server by submitting crafted input through public forms or the public user registration function. This is the same stored-template-content-as-payload boundary as the August 31 OpenMetadata follow-up on this page, but the trigger is a public form or registration endpoint rather than an admin PATCH, which makes it reachable with zero credentials.
+
+- **Affected:** Magnolia 6.2 before 6.2.78-sp1, 6.3 before 6.3.28-sp1, 6.4 before 6.4.11-sp1.
+- **Severity:** critical (CWE-1336 Server-Side Template Injection).
+
+### Operator triage
+
+1. On any Magnolia DX Core or Magnolia CMS Community Edition deployment, enumerate the public form and registration endpoints and submit inert FreeMarker probes (`?new()` on a constant-print class, `${"freemarker.template.utility.Execute"?new()("id")}` equivalent kept lab-only and marker-only) through every public form field and the registration flow. A reflected marker in the response or in the rendered email is the positive.
+2. Inventory every FreeMarker/Jinja/Mustache/Go-template sink in a public-form-reachable CMS. If the renderer is constructed without a class/built-in resolver restriction, public form content is a command-execution primitive, not just markup.
+3. Check which notification triggers are reachable with the same credential that can write the template. A trigger that requires a *second*, lower-privilege user (e.g. the target of a password reset) matters: it means one compromised admin account can execute on behalf of flows it cannot directly drive.
+
+### Replayable validation (lab / owned SMTP only)
+
+Preconditions: an authorized lab Magnolia instance on an affected version, a lab SMTP sink wired into the instance's email configuration, and a disposable account. No production instances, no real user inboxes, no exfiltration to external hosts.
+
+1. **Positive proof is a marker in a captured email or reflected response.** Submit an inert FreeMarker `Execute`-class marker (identity + working directory only, for example `whoami`/`pwd` equivalents or `id; pwd`) through the public form or registration flow. Vulnerable result: the marker output appears in the captured `.eml` or the reflected response.
+2. **Capture the trust-boundary chain:** the public form/registration request/response, the stored template row, the exact FreeMarker `Configuration` construction in the affected build (no `SAFER_RESOLVER`/`?api` restrictions), and the render call site.
+3. **Negative control:** repeat the same probe against a fixed build (6.2.78-sp1 / 6.3.28-sp1 / 6.4.11-sp1) and record that the marker no longer executes.
+4. **Evidence limits:** identity/working-directory markers only. Do not capture environment-variable dumps, secrets, database credentials, or JWT signing keys in evidence; do not open reverse shells or reach cloud metadata; keep the SMTP sink local.
+
+### Durable lesson
+
+- **Public form content is a template-authoring credential.** Whenever template *source* is fetched from a user-writable store and compiled without a class/built-in resolver restriction, template injection is as durable a pattern as SQLi in this class of application. The audit question is "who can write the template, and what can the renderer execute", not "can I inject into a variable."
+- **The public-form + notify-render split is the report's core.** A strong report shows the public form/registration endpoint, the stored template, the unsandboxed renderer, and a single trigger that crosses from public state to process execution, with version ranges and the sandboxed-config negative control.
+
+## December 11 follow-up: CAPEv2 third-party download services submission path traversal (GHSA-259c-hx59-vpfj / CVE-2026-132226)
+
+CAPEv2 contains a path traversal vulnerability in the third-party download services submission path. The service does not sanitize the user-supplied filename option before building the destination file path. An unauthenticated remote attacker can upload a sample and submit a download request with a malicious filename to write the sample to an arbitrary writable path, including directories that are automatically imported by the module loader at service startup. Once the service restarts, the planted module is imported and its code is executed on the host as the `cape` user, resulting in remote code execution.
+
+- **Severity:** critical (CWE-22 Path Traversal).
+
+### Operator triage
+
+1. On any CAPEv2 deployment, enumerate the third-party download services submission path. Confirm the service does not sanitize the user-supplied filename option before building the destination file path.
+2. Upload a sample and submit a download request with a malicious filename (`../`, absolute path, or traversal sequence) to write the sample to an arbitrary writable path.
+3. Once the service restarts, the planted module is imported and its code is executed on the host as the `cape` user.
+
+### Replayable validation (lab / owned CAPEv2 only)
+
+Preconditions: an authorized lab CAPEv2 deployment, a disposable sample, and a marker module. No production instances, no real sample data, no exfiltration to external hosts.
+
+1. **Positive proof is a marker in the planted module.** Upload a sample and submit a download request with a malicious filename (`../`, absolute path, or traversal sequence) to write the sample to an arbitrary writable path. Once the service restarts, the planted module is imported and its code is executed on the host as the `cape` user.
+2. **Capture the trust-boundary chain:** the upload request/response, the download request/response, the planted module, and the service restart.
+3. **Negative control:** repeat the same probe against a fixed build (or a service with filename sanitization enabled) and record that the planted module is not imported.
+4. **Evidence limits:** identity/working-directory markers only. Do not capture environment-variable dumps, secrets, database credentials, or JWT signing keys in evidence; do not open reverse shells or reach cloud metadata; keep the CAPEv2 deployment local.
+
+### Durable lesson
+
+- **Third-party download services are standing path-traversal surfaces.** Whenever a service accepts a user-supplied filename option and builds a destination file path from it, the filename is a path-traversal primitive. The audit question is "who can write the filename, and what can the service do with the path", not "can I inject into a variable."
+- **The upload + download + restart chain is the report's core.** A strong report shows the upload endpoint, the download endpoint, the planted module, and the service restart, with version ranges and the sandboxed-config negative control.

@@ -191,3 +191,29 @@ All three remain Red Hat-enriched GitHub mirrors; confirm distribution, operator
 - [ ] DSN proofs stop at parsed mock connector options and never request a local file.
 - [ ] Gateway interception proofs contain only random no-content markers and no prompts, outputs, or credentials.
 - [ ] Findings state the exact tenant-to-controller transition and do not claim cluster-admin or RCE unless every edge is independently proven in the authorized lab.
+
+## December 11 follow-up: OpenShift bare-metal image-customization-controller unauthenticated file server (GHSA-37j3-6wgh-2q48 / CVE-2026-82976)
+
+The OpenShift bare-metal provisioning stack's `image-customization-controller` registers an HTTP file server on port 8084 with no authentication and no TLS. The custom `imageFileSystem` implementation exposes a browsable HTML directory listing of all registered images at the root path. The only access control on per-host images is the random UUID filename; the directory listing discloses those UUIDs to any caller on the provisioning network. Each served image embeds an Ignition config containing the base64-encoded cluster pull secret, optional `IRONIC_RAMDISK_SSH_KEY`, proxy settings, and per-host NetworkManager keyfiles. An adjacent network attacker can enumerate all image UUIDs via directory listing, download any image, extract the embedded Ignition config, and recover the cluster pull secret and SSH key.
+
+- **Severity:** high (CWE-200 Information Exposure).
+
+### Operator triage
+
+1. On any OpenShift bare-metal provisioning stack, enumerate the `image-customization-controller` HTTP file server (default port 8084). Confirm the root path returns a browsable HTML directory listing of all registered image UUIDs.
+2. Download any listed image (ISO/initramfs) and extract the embedded Ignition config. The pull secret is base64-encoded in `/etc/authfile.json`; the `IRONIC_RAMDISK_SSH_KEY` is optional but present when the provisioning flow uses it.
+3. Treat the provisioning network as a trust boundary: any host on the provisioning network can reach the controller, so the pull secret and SSH key are reachable from any adjacent host.
+
+### Replayable validation (lab / owned provisioning network only)
+
+Preconditions: an authorized lab OpenShift bare-metal provisioning stack, a disposable image-customization-controller, and a synthetic image with a marker Ignition config. No production instances, no real cluster pull secrets, no exfiltration to external hosts.
+
+1. **Positive proof is a marker in the directory listing and the downloaded image.** `GET /` on the controller returns an HTML listing of all registered image UUIDs. Download one image, extract the embedded Ignition config, and confirm the marker (identity + working directory only) appears in the base64-encoded `/etc/authfile.json`.
+2. **Capture the trust-boundary chain:** the `GET /` request/response, the directory listing, the downloaded image, the extracted Ignition config, and the base64-encoded pull secret.
+3. **Negative control:** repeat the same probe against a fixed build (or a controller with authentication enabled) and record that the directory listing is no longer browsable or the pull secret is not embedded.
+4. **Evidence limits:** identity/working-directory markers only. Do not capture environment-variable dumps, secrets, database credentials, or JWT signing keys in evidence; do not open reverse shells or reach cloud metadata; keep the provisioning network local.
+
+### Durable lesson
+
+- **Provisioning-network file servers are standing credential-disclosure surfaces.** Whenever an operator or controller registers an HTTP file server on a provisioning network, the root path is a browsable directory listing that discloses all registered image UUIDs. The only access control on per-host images is the random UUID filename, which is disclosed by the listing itself.
+- **The directory-listing + UUID-filename + embedded-Ignition-config chain is the report's core.** A strong report shows the unauthenticated file server, the directory listing, the downloaded image, the extracted Ignition config, and the base64-encoded pull secret, with version ranges and the sandboxed-config negative control.
