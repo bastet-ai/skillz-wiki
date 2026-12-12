@@ -60,3 +60,42 @@ The affected supported trains are Django before 5.2.15/6.0.6 for the June cache 
 Trace newline-bearing domain values from the exact non-form input path through `DomainNameValidator` to the final consumer. Patch header serializers, redirect builders, email grammar, proxy configuration, and outbound-request constructors to record the raw and normalized value before denying side effects. `CharField` and Django `HttpResponse` are important negative controls because they strip or reject newlines. Report header injection only when an application-specific serializer emits a second synthetic header; validator acceptance alone is a validation mismatch.
 
 Keep cache proofs to isolated caches and fake principals. Never prime shared production caches, retrieve another user's response, forge operational cookies, or send newline canaries to a real downstream service.
+
+## December 12 follow-up: percent-sign SQL injection, dot-segment cache poisoning, GIS file/SSRF boundaries
+
+A coordinated Django 6.1/6.0/5.2 wave (published 2026-12-12 00:15-00:31 UTC, all fixed 6.1.4 / 6.0.11 / 5.2.20) adds replayable framework-boundary checks:
+
+- [GHSA-c7wh-8726-4mmj / CVE-2026-132092](https://github.com/advisories/GHSA-c7wh-8726-4mmj) (critical, 9.8): `range` and `in` lookups are subject to SQL injection in a query involving aliases or key transforms containing percent signs. Django's own `%`-quoting does not protect the alias/transform position, so an attacker-controlled alias or key transform containing `%` can break out of the parameter binding.
+- [GHSA-6v66-qxmf-99r3 / CVE-2026-125673](https://github.com/advisories/GHSA-6v66-qxmf-99r3) (medium): `UpdateCacheMiddleware` and `cache_page()` are affected by a bug in `HttpRequest.build_absolute_uri()` that incorrectly normalizes request paths containing `.` or `..` segments, allowing an unauthenticated attacker to poison the cache so cached responses are served for unintended URLs.
+- [GHSA-fh3p-824r-m74q / CVE-2026-124827](https://github.com/advisories/GHSA-fh3p-824r-m74q) (high): `django.contrib.gis.db.models.RasterField` allows creation of files at attacker-controlled locations via the `name` parameter of a data definition; depending on the raster driver, this could enable remote code execution.
+- [GHSA-gmp6-3w93-2w6x / CVE-2026-111362](https://github.com/advisories/GHSA-gmp6-3w93-2w6x) (medium): `django.contrib.gis.gdal.OGRGeometry` does not restrict external coordinate reference system definitions in GeoJSON input, allowing remote attackers to cause server-side requests to attacker-selected destinations via crafted `crs` members.
+- [GHSA-2q44-jvmf-fqjp / CVE-2026-115868](https://github.com/advisories/GHSA-2q44-jvmf-fqjp) (medium): `truncatechars_html` template filter and `Truncator.chars()` (with `html=True`) are subject to a potential XSS attack when certain inputs whose text length matches the truncation length are processed and rendered in an HTML attribute.
+- [GHSA-cc89-hg86-h2hx / CVE-2026-111211](https://github.com/advisories/GHSA-cc89-hg86-h2hx) (medium): `BaseGeometryWidget` allows log injection via crafted geometry values.
+- [GHSA-863v-qwvv-xg3r / CVE-2026-127929](https://github.com/advisories/GHSA-863v-qwvv-xg3r) and [GHSA-q4vj-h54x-h77f / CVE-2026-119642](https://github.com/advisories/GHSA-q4vj-h54x-h77f) (medium): Django admin changelist allows staff users to enumerate model values via reverse-relation lookups and pk alias lookups.
+- [GHSA-hp5x-9rj6-742r / CVE-2026-132809](https://github.com/advisories/GHSA-hp5x-9rj6-742r) (medium): `OGRGeometry.wkb` allocates an undersized buffer for geometries larger than 4 GB.
+
+The affected supported trains are Django before 5.2.20/6.0.11/6.1.4. Unsupported series were not fully evaluated. Use exact package and commit provenance rather than assuming all older branches behave identically.
+
+### Percent-sign SQL injection matrix
+
+1. Inventory every application call to `.filter(field__range=...)`, `.filter(field__in=...)`, and `.filter(field__transform__range=...)` where the alias or key transform is derived from user input, request parameters, or query-string-controlled column names.
+2. Build a disposable Django lab with a synthetic table and a synthetic marker row. Submit `range`/`in` lookups whose alias or key transform contains `%` (e.g. `%`, `%%`, `%s`, `%(name)s`). Record the raw SQL, the parameter binding, and the returned rows.
+3. The positive boundary is **attacker-controlled alias/transform with percent signs -> parameter-binding break -> arbitrary SQL execution as the app DB role**. Confirm the app DB role grants before sizing impact.
+4. Compare against the corrected build (5.2.20+/6.0.11+/6.1.4+). Do not report the finding unless the corrected build rejects the same input.
+
+### Dot-segment cache-poisoning matrix
+
+1. Stand up an affected and corrected Django build behind a disposable shared cache. Seed two synthetic users and one anonymous client; every response body contains a random principal marker.
+2. Exercise the same harmless route with `.` and `..` segments in the path (e.g. `/a/./b/../c/`). Record the normalized cache key, the stored marker, and the returned marker.
+3. The positive boundary is **unauthenticated request with dot-segment path -> cache key collision -> cached response served for unintended URL**. Confirm the actual cache topology stores and replays the response; helper output alone is not enough.
+4. Repeat with `cache_page()` and `UpdateCacheMiddleware` separately. Do not report a data-disclosure path unless the actual cache topology stores and replays the response.
+
+### GIS file/SSRF boundaries
+
+1. For `RasterField`, inventory every application call to `RasterField(name=...)` where `name` is derived from user input. Build a disposable lab with a synthetic raster file and a synthetic marker. Submit `name` values containing `../`, absolute paths, and null bytes. Record the final file path and the driver's behavior.
+2. For `OGRGeometry`, inventory every application call to `OGRGeometry(geojson=...)` where the GeoJSON is derived from user input. Submit GeoJSON with crafted `crs` members containing `http://`, `https://`, and `file://` URLs. Record the outbound request and the response.
+3. The positive boundary is **attacker-controlled `name`/`crs` -> file creation or outbound request -> attacker-selected destination**. Confirm the raster driver and the GeoJSON parser before sizing impact.
+4. For `truncatechars_html`, inventory every template call to `{{ value|truncatechars_html:N }}` where `value` is derived from user input. Submit inputs whose text length matches the truncation length. Record the rendered HTML attribute and the browser's interpretation.
+5. For `BaseGeometryWidget`, inventory every admin form call to `BaseGeometryWidget` where the geometry value is derived from user input. Submit crafted geometry values containing newlines, carriage returns, and null bytes. Record the log output.
+
+Keep proofs to disposable labs and synthetic markers. Never read production raster files, geometry values, or admin logs.
