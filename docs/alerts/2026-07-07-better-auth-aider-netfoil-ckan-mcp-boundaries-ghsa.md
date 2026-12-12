@@ -280,3 +280,17 @@ Operator rules:
 2. **One-time-read guarantees need atomic consume.** The grep is the Redis backend's `GET`-then-`DEL` sequence; the fix is a single atomic operation (e.g. `GETDEL`). Battery: fire two concurrent requests against the same secret ID and confirm both return the secret.
 3. **Sibling genealogy:** same one-time-secret race family as the OAuth authorization-code/refresh-token race above (fire parallel requests, confirm duplicate mint).
 4. **Validation boundary:** lab OTS instance, synthetic secrets, marker-only; never validate production secrets.
+
+## December 12 follow-up: better-auth accent-insensitive emailOTP reset, passkey userVerification not enforced, change-email code-key collision (CVE-2026-150674/150676/150673, all before 1.7.16 / 1.8.0-beta.5)
+
+Three same-wave better-auth legs, all fixed in 1.7.16 / 1.8.0-beta.5:
+
+- **emailOTP reset via accent-variant email** ([GHSA-h437-rmrq-g8w5](https://github.com/advisories/GHSA-h437-rmrq-g8w5) / CVE-2026-150674, critical): the emailOTP plugin allows unauthenticated attackers to reset victims' passwords by requesting a reset via `requestPasswordResetEmailOTP` or `forgetPasswordEmailOTP` on accent-insensitive databases; the attacker controls an accent-variant email address and receives the victim's OTP.
+- **Passkey userVerification not enforced** ([GHSA-4wqm-cxm3-pwvq](https://github.com/advisories/GHSA-4wqm-cxm3-pwvq) / CVE-2026-150676, medium): the passkey plugin fails to enforce user verification when `userVerification` is set to `required`; `verify-registration` and `verify-authentication` pass `requireUserVerification false`, so a user with a registered authenticator can sign in without a PIN or biometric check.
+- **Change-email code-key collision across hyphenated addresses** ([GHSA-wxfg-q2cj-8rv4](https://github.com/advisories/GHSA-wxfg-q2cj-8rv4) / CVE-2026-150673, low): the emailOTP plugin's change-email flow allows signed-in users to verify addresses they do not own; an attacker can request a code from one account and redeem it via `changeEmailEmailOTP` from another account whose hyphenated address pair collides, so the address owner may later sign into the attacker's account.
+
+Operator axes this adds:
+
+1. **Accent-variant email reset is the standing accent-collation leg.** The November 21 wave already covers accent-insensitive collation for signup/reset; this leg confirms it applies to the emailOTP reset flow specifically. Battery: register an accent-variant email, request a reset, confirm the victim's OTP arrives.
+2. **Passkey userVerification is a standing second-factor-enforcement gap.** The passkey plugin's `verify-registration`/`verify-authentication` pass `requireUserVerification false` regardless of the configured `userVerification` setting. Battery: register a passkey with `userVerification: required`, then sign in without a PIN/biometric, confirm the session is issued.
+3. **Hyphenated-address code-key collision is a standing change-email gap.** The change-email flow keys the verification code on the address pair, not the full address; hyphenated variants collide. Battery: request a code from `user@example.com`, redeem it via `changeEmailEmailOTP` from `user-hyphenated@example.com`, confirm the verification succeeds.

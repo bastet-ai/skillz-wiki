@@ -322,3 +322,12 @@ Operator rules extending this page's URL/path-fetch arm:
 2. **Root-omitted path traversal is a standing file-read shape.** For any `sendFile`/`download`/`readFile` helper that accepts an absolute path, enumerate the `root` option and test the omitted case. Battery: call the helper with an absolute path containing `../` (e.g. `/var/uploads/../../../etc/passwd`); the positive is the file contents returned. Grep fingerprint: `if (root) { ... } else { return path; }` with no traversal check in the else branch.
 
 Validation boundaries: disposable tinyhttp instances, owned canary files, no production files.
+
+## December 12 follow-up: gitoxide gix ThreadSafeRepository trust demotion not re-applied after worktree-induced demotion (GHSA-8585-r84j-3fx3 / CVE-2026-150678, high, gix before 0.91.0)
+
+`ThreadSafeRepository::open_from_paths` keeps repository-local config at full trust after worktree-induced trust demotion. A repository with a foreign or missing worktree can have filter drivers, `core.sshCommand`, or `credential.helper` honored, executing commands during checkout or filtering.
+
+Operator axes this adds:
+
+1. **Worktree-induced trust demotion is not re-applied.** The trust model demotes on worktree mismatch but the demotion is not re-enforced on subsequent reads; repository-local config stays at full trust. Battery: open a repo with a foreign worktree, then read `core.sshCommand`/`credential.helper`/filter drivers, confirm they are honored.
+2. **Trust demotion is a standing repo-trust gap.** The October 23 follow-up on this page covers the sibling `protect_options()` leg (unfiltered accessor skipping the trust filter); this leg is the same family, a trust-aware read that fails to re-apply the demotion. Battery: plant a `.git/config` with a filter driver or `core.sshCommand`, open the repo with a foreign worktree, confirm the command executes.
