@@ -212,3 +212,17 @@ Operator rules:
 3. **Read the fix shape before trusting the filter.** A correct fix hands the *validated resolved addresses* to the client (resolve-then-dial / connection pinning) or re-classifies at socket connect. Grep the codebase for resolution calls made outside the HTTP client stack (`getAllByName`, `getaddrinfo` wrappers, resolver-in-validator patterns); each one that feeds a decision but not the dial is a rebinding candidate.
 4. **The metadata battery still applies, via rebinding.** Clients that only deny IP literals in config (169.254.169.254, fd00:ec2::254, 100.100.100.200, 169.254.170.2, `metadata.google.internal`) are trivially reached by naming a hostname that rebinds to them. Run the deny-list battery as *hostnames*, not just literals.
 5. **Any advisory citing an SSRF CVE it fixes with a hostname-validation guard is a re-test trigger.** Replay the full ambiguity suite against the new guard: rebinding, redirects, IP literals, IPv4-mapped IPv6, DNS-rebind-and-redirect combinations. Guards that pass literals-and-redirects routinely fail rebinding.
+
+## December 12 follow-up: Convex anonymous-mode dashboard, the textbook rebinding target again (GHSA-qw8j-4xj7-6f28 + GHSA-p8mc-r577-q897)
+
+Two same-day Convex advisories pin the exact precondition list from this page:
+
+- **GHSA-p8mc-r577-q897** (convex 1.22.0-1.40.0): `npx convex dev` in anonymous mode starts a local HTTP server on `127.0.0.1:6790` (dashboard) and `127.0.0.1:6791` (deployments API). The deployments API returns the name, URL, and admin key of every anonymous deployment with `Access-Control-Allow-Origin: *` and `Access-Control-Allow-Private-Network`. Any website visited while the CLI runs can `fetch` the key, deploy a Node.js action to the local deployment, and run it on the developer's computer. No DNS rebinding needed; wildcard CORS is the whole finding.
+- **GHSA-qw8j-4xj7-6f28** (convex 1.41.0-1.47.0): the 1.41.0 fix was incomplete. The dashboard server now rejects requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>`, but the `/api/current_deployment` endpoint still answers any `Host`. Classic DNS rebinding (attacker domain rebinds to `127.0.0.1`) reads the admin key, then deploys and runs code. The fix (1.48.0) rejects any non-loopback `Host`.
+
+Operator rules:
+
+1. **Anonymous-mode local dev servers are standing browser-reachable surfaces.** Any `npx convex dev` (or similar local dev server) running in anonymous/no-auth mode with a wildcard or missing CORS/Host policy is a rebinding + wildcard-CORS target. Grep the server startup for `cors: true`, `Access-Control-Allow-Origin: *`, and any endpoint that returns deployment metadata.
+2. **Test both variants separately.** Wildcard CORS (direct `fetch` from an owned page, no DNS change) and classic rebinding (attacker hostname rebinds to `127.0.0.1`). A service that survives one often dies to the other.
+3. **The admin key is the impact.** With the key, the attacker deploys a Node.js action to the local deployment and runs it on the developer's machine as the CLI user. The finding is not "CORS header present"; it is "the key is readable and the key is sufficient for code execution."
+4. **Fingerprint the port.** The dashboard port is 6790 by default, but the CLI uses the next free port if 6790 is in use. Enumerate listening ports on the authorized workstation and probe each with `fetch` from an owned page.

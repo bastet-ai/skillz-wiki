@@ -136,3 +136,16 @@ Operator rules (extending the Oct 25 battery): (1) fire N parallel copies at any
 - Include version, role, endpoint or object kind, sanitized request shape, expected authorization decision, actual decision, and a patched negative control when possible.
 - Keep all proof artifacts disposable: synthetic accounts, teams, namespaces, marker files, inert Java classes, and owned canary domains.
 - Do not include real user lists, production admin API results, Kubernetes secrets, filesystem secrets, or executable gadget payloads in wiki/report evidence.
+
+## December 12 follow-up: Snipe-IT FMCS empty-pivot regression (GHSA-8hq6-r8cw-gqwh / CVE-2026-130175)
+
+An authorization regression introduced in v8.7.0 allows any active user with **no company membership** (empty `company_user` pivot) to pass the canonical FMCS instance-authorization gate `Company::isCurrentUserHasAccess()` for targets belonging to **any other company**, while identically-permissioned company-scoped users are correctly denied. This functionally resurrects GHSA-jqgw-vpjc-86fc (cross-company checkout-acceptance delete + reminder emails), because that fix delegates its decision to exactly this gate.
+
+The defect: PR #19290 ("Rename company_id on users table", commit `115d1a4f5`, shipped in v8.7.0) migrated the scalar `users.company_id` column to `legacy_company_id` and removed a conjunct from `app/Models/Company.php::isCurrentUserHasAccess()` without re-evaluating it. Before (<= v8.6.3, back-patch `3737b3491`): `if (empty($userCompanyIds) && is_null(auth()->user()->company_id)) { return true; }` (true-legacy users only). After (v8.7.x): `if (empty($userCompanyIds)) { return true; }` (unconditional). Meanwhile list scoping (`scopeCompanyablesDirectly`, same file) still treats empty-pivot actors as restricted when floater is OFF (`whereNull(company_id)`), violating the lockstep invariant added in `b78aedeec`.
+
+Operator rules:
+
+1. **A canonical authorization gate that delegates to a helper is a single point of failure.** Every consumer of `isCurrentUserHasAccess()` on unscoped resolutions inherits the bypass. Grep the policy layer for the canonical gate and enumerate every caller.
+2. **The lockstep invariant is the tell.** List scoping and per-instance authorization must agree on empty-pivot actors. If one treats empty-pivot as restricted and the other as unrestricted, the gate is decorative. Grep for `scopeCompanyablesDirectly` and `isCurrentUserHasAccess` and compare the empty-pivot branches.
+3. **The fix shape is floater-aware.** The empty-pivot branch must route through `null_company_is_floater`: floater on returns unrestricted (documented floater-actor behavior), floater off confines pivotless callers to null-company items only. Grep for the floater setting and the empty-pivot branch.
+4. **The regression is invisible in normal UI operation.** Lists stay correctly scoped, so abuse is invisible in normal UI operation. Test the per-instance gate directly with a synthetic empty-pivot actor and a cross-company target.

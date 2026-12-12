@@ -77,3 +77,16 @@ Your generator should prevent both of these:
 
 - GitHub Advisory (Copier): arbitrary filesystem read via symlinks when symlink preservation is disabled (GHSA-xjhm-gp88-8pfx)
 - GitHub Advisory (Copier): arbitrary filesystem write via directory symlinks when symlink preservation is enabled (GHSA-4fqp-r85r-hxqh)
+
+## December 12 follow-up: d9 Mail Service template-name path traversal (GHSA-mf59-3w52-vvfv)
+
+The Mail Service's `renderTemplate` resolves a user-influenced template name with `path.resolve`/`path.join` and never checks the result stays inside the templates directory. A `../` value or an absolute path renders a `.liquid` file outside the templates root into the email body. The template value is controlled by any user who can configure a Flow "Send Email" operation.
+
+The defect: `path.resolve(env['EXTENSIONS_PATH'], 'templates', template + '.liquid')` collapses `../` segments, so a relative `template` such as `../../uploads/evil` resolves outside the templates root. No check rejects a resolved path that escaped the intended directory. The `template` value reaches this function from the Flow mail operation option (`api/src/operations/mail/index.ts`, `name: template || 'base'`).
+
+Operator rules:
+
+1. **Template-name resolution is a path-containment surface.** Grep the template resolver for `path.resolve`/`path.join` calls on a user-influenced name. If the result is not checked against the intended root, a `../` traversal escapes.
+2. **The `.liquid` suffix is a containment oracle.** The routine appends `.liquid`, so the traversal lands on a file named `<path>.liquid`. Grep for the suffix-append pattern; it is the tell that the template name is a path component, not a sandboxed identifier.
+3. **The placement primitive is the impact.** Full host-file disclosure is not possible because only files ending in `.liquid` can be rendered from outside the templates root. Abuse requires placing a `.liquid` file with attacker content at a known path. On local storage, a file uploaded through `/files` with a `.liquid` name is stored as `<id>.liquid` in the storage root, so any user allowed to upload files can place one.
+4. **The flow trigger can be the caller.** If the "Send Email" operation takes its template name from the trigger data (for example `{{$trigger.query.t}}` in a webhook flow), the caller of that flow chooses the name, unauthenticated included. Grep the flow operation for trigger-data-derived template names.

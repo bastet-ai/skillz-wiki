@@ -241,3 +241,14 @@ Reusable check: extraction containment must cover **every filesystem side effect
 - tar-rs source-tree symlink escape during archive creation: https://github.com/advisories/GHSA-c2qp-v5vm-7vxf
 - Jenkins extraction symlink-target validation boundary: https://github.com/advisories/GHSA-83x3-qgq9-rfcq
 - Python `unearth` traversal and symlink-composition boundary: https://github.com/advisories/GHSA-2fcv-9f95-p67v
+
+## December 12 follow-up: Sparkle binary-diff symlink-following writability check (GHSA-gmj2-gq3j-vqmj)
+
+The CVE-2026-47121 fix walks intermediate path components but deliberately excludes the final one. That exclusion is safe for every delta sink that removes the item first, except the binary-diff command (`SPUDeltaItemCommandBinaryDiff`), where `isWritableFileAtPath:` FOLLOWS symlinks. On a symlink pointing at an existing writable file, it returns YES, which SUPPRESSES the defensive `removeItemAtPath:`. Control then reaches `bspatch.c` `fopen(argv[2], "w")` with no `O_NOFOLLOW`, which truncates and rewrites the target OUTSIDE the destination tree. Two same-path archive items reach this sink because the reader performs no deduplication and places no bound on `currentItemIndex`. Result: arbitrary file OVERWRITE, running as root for system-domain installs, and invisible to the after-tree hash.
+
+Operator rules:
+
+1. **A containment check that follows symlinks is not a containment check.** Grep the writability/existence check for `isWritableFileAtPath`, `fileExistsAtPath`, or similar; if it follows symlinks, a symlink pointing at an existing writable file suppresses the defensive removal and the write lands outside the root.
+2. **The fix shape is lstat or O_NOFOLLOW.** Replace the symlink-following check with `lstat` or `O_NOFOLLOW` at open time. Grep for `fopen`/`open` calls on the extraction destination for the absence of `O_NOFOLLOW`.
+3. **Deduplication and bounds on the item index.** Two same-path archive items reach the same sink because the reader performs no deduplication and places no bound on `currentItemIndex`. Grep the archive reader for dedup and bounds checks on the item index.
+4. **The after-tree hash is not a reliable oracle.** The overwrite is invisible to the after-tree hash because the target is outside the tree. Prove the escape with a denied sink or a sibling canary, not a hash of the extraction root.

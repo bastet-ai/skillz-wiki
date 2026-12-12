@@ -150,3 +150,28 @@ The heuristic is not chain-specific. Look for the same shape anywhere an authori
 - a default-deny assumption that actually becomes default-allow because the measured quantity defaults to the attacker's value.
 
 Any predicate that can be satisfied by an empty account, a freshly created object, or a value the system forgot to refresh is a state-divergence authorization bug.
+
+## December 12 follow-up: Convex-helpers RLS default-deny bypass (GHSA-wpxp-gqx6-4p5w)
+
+`convex-helpers/server/rowLevelSecurity` with `{ defaultPolicy: "deny" }` does not apply the default-deny policy to `db.get(id)` calls that omit the table name when the document belongs to a table with no entry in the rules object. The wrapped reader returned the document instead of `null`; the wrapped writer let `db.patch(id, ...)`, `db.replace(id, ...)` and `db.delete(id)` proceed on that document.
+
+The defect is a **state-divergence authorization bug**: the RLS wrapper needs to know which table a document is in to check the policy. When `db.get` is called with only an ID, the wrapper infers the table by testing the ID against each table that has a rule. If the ID belongs to a table with no rule, that lookup returns nothing, and the wrapper skips the policy check entirely. The default-deny assumption becomes default-allow because the measured quantity (the table lookup) defaults to "no match" for rule-less tables.
+
+Operator rules:
+
+1. **Default-deny is only as strong as the lookup that enforces it.** Grep the RLS/policy wrapper for how it resolves the table/scope of a document from an ID alone. If the resolution can return "no match" and the wrapper treats "no match" as "no check needed," the default-deny is decorative.
+2. **Test the rule-less table case explicitly.** Insert a document into a table with no RLS rules, then call `db.get(id)` / `db.patch(id, ...)` / `db.delete(id)` with only the ID. A positive is the document being returned/modified/deleted despite `defaultPolicy: "deny"`.
+3. **The fix shape is explicit table-name passing.** `db.get("table", id)`, `db.patch("table", id, value)`, etc. The `@convex-dev/explicit-table-ids` ESLint rule flags calls that leave the table name off. Grep for `v.string()` or `v.any()` ID arguments that accept any table's ID.
+4. **The same shape recurs in any policy wrapper that infers scope from an ID.** If the wrapper can't resolve the scope, it must fail closed (return null / deny), not fail open.
+
+## December 12 follow-up: Convex-dev/auth verification-code brute force (GHSA-hmvv-g278-4x95)
+
+`@convex-dev/auth` from 0.0.25 up to 0.0.96 contains an authentication weakness in email and phone verification codes. In affected configurations, an unauthenticated attacker can sign in as another user of the application by performing a brute-force attack. Full details and a proof of concept will be published 30 days after this advisory.
+
+The defect is a **state-divergence authorization bug**: the verification code is a short, low-entropy credential that is not rate-limited or not bound to the session, so the attacker can brute-force it. The fix (0.0.98) adds rate limiting and session binding.
+
+Operator rules:
+
+1. **Verification codes are low-entropy credentials.** Grep the auth provider for the verification-code length, the rate-limiting policy, and whether the code is bound to the session. A 6-digit code with no rate limit is a brute-force target.
+2. **The fix shape is rate limiting + session binding.** Grep for the rate-limit policy and the session binding. A code that is not bound to the session can be replayed across sessions.
+3. **The impact is full account takeover.** The attacker can read and change everything the user can. The attacker can only reach accounts of the application they are attacking, not other Convex deployments.
