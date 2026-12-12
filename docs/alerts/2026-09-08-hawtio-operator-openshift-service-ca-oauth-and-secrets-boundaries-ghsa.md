@@ -87,3 +87,13 @@ The operator's `ClusterRole` grants `secrets: [create, get, list, update, watch]
 ---
 
 *Source: hourly offensive-security scan, 2026-09-08 late GitHub `unreviewed` advisory wave. All three `hawtio-operator` advisories tracked in the [source index](../notes/source-index.md).*
+
+## December 12 follow-up: OpenShift `TemplateInstance` username-only requester omits OAuth scope identity (GHSA-86wv-jm4f-4hmm / CVE-2026-150116, Red Hat OpenShift)
+
+A `TemplateInstance` with a username-only requester can omit the OpenShift OAuth scope identity. The controller then performs authorization checks without the caller's OAuth scope restriction, allowing actions outside the token's role scope but limited to the user's existing RBAC permissions.
+
+Operator axes (extends this page's operator-as-trust-bridge thesis):
+
+1. **The OAuth scope identity is a separate input from the RBAC identity.** A username-only requester (no scope claim) is a standing ambiguity: the controller authorizes on the RBAC identity alone and ignores the scope restriction. Battery: enumerate the `TemplateInstance` requester shape (username-only vs. scope-bearing) and confirm whether the controller reads the scope claim before authorizing.
+2. **The scope-vs-RBAC gap is the finding.** The defect is not that the controller ignores RBAC (it does not); it is that the controller ignores the OAuth scope restriction. A positive is an action that is outside the token's scope but inside the user's RBAC permissions.
+3. **Fingerprint for red-team recon:** OpenShift `TemplateInstance` resources with a username-only requester (no scope claim); the controller's authorization path for the `TemplateInstance` CR; the scope-vs-RBAC decision table. Proof stops at a synthetic `TemplateInstance` with a marker scope claim in a disposable cluster, never a real cluster user or real token.
