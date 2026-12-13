@@ -705,3 +705,15 @@ Four coordinated Directus-9-port defects in the same "sensitive data in a respon
 - **Revision-record field leak (3j9g, medium):** Directus stores revision records (in `directus_revisions`) whenever items are created or updated. Due to the revision snapshot code not consistently calling the `prepareDelta` sanitization pipeline, sensitive fields (including user tokens, two-factor authentication secrets, external auth identifiers, auth data, stored credentials, and AI provider API keys) could be stored in plaintext within revision records. Any user or service account with read access to `directus_revisions` (or flow logs) could retrieve values for fields that are supposed to be concealed or encrypted at rest, including: `token`, `tfa_secret`, `external_identifier`, `auth_data`, `credentials`, `ai_openai_api_key`, `ai_anthropic_api_key`, `ai_google_api_key`, `ai_openai_compatible_api_key`. Rule: for any revision-snapshot pipeline, the snapshot must pass through the same sanitization pipeline as the live record; a revision that stores the raw field is a disclosure. Grep fingerprint: `directus_revisions`, `prepareDelta`, `revision`, and any `token`/`tfa_secret`/`credentials` in the snapshot path.
 
 Validation boundary: lab d9/Directus with `LOG_STYLE=raw`, `GRAPHQL_INTROSPECTION=false`, and synthetic revision records; never touch production revisions or real user data.
+
+## December 12 follow-up: d9 update/delete-by-query evaluates filters without read permissions (GHSA-j4r8-p2w5-vqg7, medium, @wbce-d9/api 12.9.2 / 12.0.30)
+
+`getKeysByQuery` (used by `updateByQuery` and `deleteByQuery`) builds a fresh `ItemsService` **without** the caller's `accountability` object, so the filter is evaluated against every field and row with no permission filtering. The subsequent `updateMany`/`deleteMany` only checks update/delete permission on the resolved keys, never whether the caller could have read the fields used to find them. The request is refused with 403 only when at least one item matches, and succeeds when none does, so even an unauthenticated caller gets the same oracle.
+
+- **Hidden-field oracle:** a low-priv user with update/delete permission on a collection can filter on a field they cannot read (e.g. `secret_flag`), and the response reveals which rows matched. Enumerate values character-class by value to recover the hidden field.
+- **Hidden-row oracle:** row-level filters reveal the existence of rows hidden by read permissions.
+- **Destructive equivalent:** `DELETE /items/:collection` with a `query` body is the same oracle with a write side effect.
+
+Rule: for any `updateByQuery`/`deleteByQuery`-style endpoint (or any "filter-then-mutate" route), the key-resolution read must carry the caller's accountability; a fresh service constructed without it is a permission-bypass oracle. Grep fingerprint: `getKeysByQuery`, `updateByQuery`, `deleteByQuery`, `ItemsService`, and any `readByQuery` in the key-resolution path.
+
+Validation boundary: lab d9/Directus with a synthetic collection, a low-priv role with update-only permission, and a hidden field; never retarget real rows.
