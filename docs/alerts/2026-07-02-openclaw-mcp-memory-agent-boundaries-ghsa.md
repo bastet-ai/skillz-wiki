@@ -138,3 +138,16 @@ A bounded positive is **unauthenticated or lower-trust sessions API message -> p
 - Lead with the crossed boundary: **scoped route to admin command**, **approval display to hidden execution**, **hook token to owner MCP tools**, **native approval widget to approver identity**, **browser action to private-network read**, **proxy/locality signal to operator identity**, **transcript storage to privileged dashboard DOM**, or **unauthenticated documents route to memory read/write/delete**.
 - Include version, feature flags, identity used, exact route/transport, positive/negative decision table, and sanitized canary values.
 - Avoid broad claims such as “agent takeover” unless the tested deployment proves a lower-trust principal can reach a real high-impact tool or state transition.
+
+## December 14 07:1xZ follow-up: mcp-memory-service auto_extract store-scope drift (GHSA-2p6f-ff63-8r94 / CVE-2026-151186, medium, 12.4.0 before 12.11.0)
+
+`mcp-memory-service` 12.4.0 before 12.11.0 contains an incorrect-authorization vulnerability that allows store-scoped write clients to modify memories in ungranted stores via `auto_extract`. Attackers can call `memory_store` on their own store with `auto_extract=true` to insert memories into the default store or supersede existing memories with attacker content.
+
+Operator rules:
+
+1. **Store-scoped write clients are not object-scoped.** A store-scoped client is a standing cross-store read/write primitive for any predictable store id. Sweep: every route under `/api/memories` and `/api/documents/*` and diff the authz gates; the advisory names `auto_extract` as the missing gate.
+2. **The response schema is the finding.** Memories inserted into the default store or superseding existing memories are the disclosed fields; diff the response against the list-endpoint schema and report the fields present-but-unrendered.
+3. **The `auto_extract` flag is the trigger.** The advisory names `auto_extract=true` as the trigger; the flag is the attack surface. Sweep: every route that accepts an `auto_extract` or similar flag and diff the authz gates.
+4. **Fingerprint:** `/api/memories`, `/api/documents/*`, `auto_extract` in any MCP memory/document service.
+
+Replayable boundary: disposable mcp-memory-service lab with two stores and a synthetic memory in each; submit the in-scope store id with `auto_extract=true`; capture the response. Never read a real memory.
