@@ -33,3 +33,13 @@ This batch is durable because it repeats a pattern that keeps showing up in medi
 - Render stream keys, filenames, and upload metadata with context-specific encoders before they reach HTML attributes, JavaScript, logs, or admin dashboards.
 - TLS and signature verification should fail closed in production. Test negative cases: wrong hostnames, unknown CAs, altered signatures, missing signatures, and replayed protocol messages.
 - Archive extraction must be containment-first: reject absolute paths, parent traversal, symlinks/hardlinks that escape the destination, device paths, and platform-specific path aliases before writing files.
+
+## December 14 follow-up: AVideo plugin ZIP extraction is an authenticated RCE surface (GHSA-v8jw-8w5p-23g3 / CVE-2026-28502, critical, `wwbn/avideo` < 24, fixed 23)
+
+AVideo's plugin upload/import path validates only the ZIP extension of the uploaded archive, not the file types inside it. Extracted files are placed directly in a web-accessible plugin directory without preventing execution of server-side scripts, so an authenticated administrator can upload a crafted ZIP containing a PHP file that executes on the server. Fixed in 23. The archive-extraction containment rule above is the same class: the gate checks the outer wrapper, not the contents.
+
+Operator rules:
+
+- **Validate the archive contents, not the archive extension.** Enumerate the extracted file types in the plugin directory after upload; a `.php` file anywhere in the tree is a candidate execution sink.
+- **Check the web server's execution policy for the plugin directory.** If PHP executes there, any extracted `.php` is RCE; if not, the finding downgrades to file disclosure.
+- **Test with a benign canary PHP file** (e.g., a marker-writing script) in a disposable AVideo instance, not a production one.

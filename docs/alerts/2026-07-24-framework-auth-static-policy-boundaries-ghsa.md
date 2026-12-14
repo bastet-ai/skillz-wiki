@@ -100,3 +100,12 @@ The finding is **developer-intended JSON omission -> native-type adapter registe
 ## Reporting checklist
 
 Include the package and version, exact wrapper/API in use, attacker-controlled input source, raw and canonical representations, route or field actually reached, marker-only evidence, and patched negative control. Distinguish a library behavior from application impact: each result needs a reachable protected handler, static marker, or private canary field.
+## December 14 follow-up: `@fastify/static` directory listing resolves outside the root (GHSA-pr96-94w5-mx2h / CVE-2026-6410, medium, `@fastify/static` >= 8.0.0 <= 9.1.0, fixed 9.1.1)
+
+`@fastify/static` with the `list` option enabled serves directory listings for paths outside the configured static root. A request like `/public/../outside/` causes `dirList.path()` to resolve via `path.join()` without a containment check, so an unauthenticated attacker can enumerate directory names and filenames for any directory the Node.js process can read. File contents are not disclosed. This is the same representation-mismatch family as the two advisories above (the gate sees one path, the resolver sees another), but the mismatch is in the listing helper rather than the router or `allowedPath` callback.
+
+Operator rules:
+
+- **Any `list`-enabled static route is a directory-enumeration surface, not a file-read surface.** Enumerate the listing helper's path resolution independently of the file-serving path; the two can disagree.
+- **Test the listing helper with `..` segments and encoded dot-dots** (`/public/../outside/`, `/public/%2E%2E/outside/`) against a disposable static root with a known sibling directory; capture the raw URL, the resolved listing path, and the returned entries. A listing that shows the sibling directory is the finding.
+- **Disable the `list` option** as the fixed control; do not rely on the static root being a single directory.

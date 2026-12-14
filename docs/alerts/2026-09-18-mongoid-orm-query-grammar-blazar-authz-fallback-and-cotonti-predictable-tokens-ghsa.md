@@ -578,3 +578,14 @@ Two driver-level defects in the same `mongodb+srv://` / `timeoutMS` family. Both
 - **timeoutMS connection-pool reply leak (77w5, high):** applications that set `timeoutMS` (the experimental Client-Side Operation Timeout feature) are affected. If a write uses almost all of its `timeoutMS` budget on a slow link to the database, the driver throws `MongoOperationTimeoutError` after the command was already sent, but in versions >= 6.11.0 through < 6.22.0 and >= 7.0.0 through < 7.8.0 it did not close the connection. The connection returned to the pool with the server's reply unread, so later operations on it received the previous operation's reply, with no error. In a multi-user application this can expose one user's data to another. Rule: for any connection-pool client with a timeout, the timeout path must close or drain the connection; a timeout that returns the connection to the pool with an unread reply is a cross-user data-leak surface. Grep fingerprint: `timeoutMS`, `MongoOperationTimeoutError`, and any connection-pool `release` path.
 
 Validation boundary: lab MongoDB with `mongodb+srv://` connection strings and a controlled DNS resolver; never probe production clusters or real user data.
+
+## December 14 follow-up: pREST systemic SQL injection across path, query, and body parameters (GHSA-p46v-f2x8-qp98 / CVE-2025-58450, critical, `github.com/prest/prest/v2` < 2.0.0-rc3)
+
+pREST builds SQL by string concatenation from request parameters. The `schema` and `table` path parameters are interpolated into the FROM clause without validation, so a path like `/db001/api"."todos"%20where%20(select%201%20from%20pg_sleep(5))=1)%20s--/todos` injects a nested query that delays the response by 5 seconds. The `tsquery` predicate parameter is also unvalidated: `GET /databases?datname:tsquery=prest` emits `%s @@ to_tsquery('%s')` with the raw value. The advisory lists ~15 code paths in `adapters/postgres/postgres.go` and `controllers/tables.go` as affected.
+
+Operator rules:
+
+- **Path parameters are query-grammar inputs.** Enumerate every path segment that reaches a SQL clause builder (FROM, WHERE, GROUP BY, ORDER BY, JOIN) and test it with balanced-paren and UNION shapes; the patched sibling's strict gate is your oracle.
+- **`tsquery` and similar predicate parameters are boolean-oracle surfaces.** A value that reaches `to_tsquery('%s')` unvalidated is a boolean oracle; test with `STARTS_WITH`-style prefixes and `pg_sleep` timing.
+- **Default-config unauthenticated attacker model.** Read-permission-gated CRUD routes are pre-auth SQL surfaces; inventory clause-builder sinks from query parameters before testing values.
+- Validation: lab pREST against your own Postgres with synthetic tables; `pg_sleep` proves reachability without exfiltration claims.
