@@ -77,3 +77,15 @@ Validation boundary: disposable Tika instances, synthetic canary images and cert
 The JCE filesystem used by the File Browser, Image Manager, and other plugins does not check that requested paths are inside the directories set in the user's JCE profile, so an authenticated user with filesystem access can rename, delete, overwrite, and upload files of the allowed types anywhere under the site root. Rules: (a) any CMS file-manager that exposes rename/delete/overwrite/upload through a profile-scoped path is a confinement candidate; (b) probe with a synthetic canary file planted outside the profile directory but inside the site root, then rename/delete/overwrite it through the JCE endpoint and verify the canary changed; (c) the profile directory is the intended boundary, so the proof is a canary outside it that is still reachable; (d) fingerprint the JCE version band before claiming exposure.
 
 Validation boundary: disposable JCE instance, planted canary files only; never rename or delete production files, never overwrite application config.
+
+## December 14 follow-up: Leantime file-download authorization bypass ([CVE-2026-151187 / GHSA-wr2q-49hx-qw4q](https://github.com/advisories/GHSA-wr2q-49hx-qw4q), medium, Leantime prior to 3.10.2)
+
+The `GET /files/get?encName=<hash>` endpoint authorizes project-scoped and owner-restricted file modules but applies no check to files stored under the `client` module, so a low-privileged authenticated user (e.g. Commenter) who knows or obtains the `encName` of a client attachment downloads it without verifying the global `clients.view` permission that protects the client pages themselves.
+
+Operator rules:
+
+1. **Every file-serving endpoint is a separate authz surface from the browse/edit route.** Enumerate the file-serving verbs (`/files/get`, download, export, preview) per resource family and test each against a low-privileged principal; a route that authorizes the project but not the client module is a horizontal-to-vertical ladder.
+2. **The encName/hash is the only gate.** The filename is opaque (`encName`), so the attacker needs the hash, not the path. Probe: capture the hash from a legitimate client-attachment context (e.g. a shared link, an email, a project page), then replay it with a low-privileged account and confirm the contents return.
+3. **Fingerprint the module-scoped authorization table.** Grep the file-serving code path for the module-to-permission mapping; any module with no entry is a default-allow. The fix shape is a single `clients.view` check on the `client` module, not a per-module allowlist.
+
+Validation boundary: disposable Leantime instance, synthetic client attachments only; never download production client files, never capture real encName values in report artifacts.

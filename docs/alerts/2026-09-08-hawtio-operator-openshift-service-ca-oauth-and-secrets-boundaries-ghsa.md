@@ -97,3 +97,19 @@ Operator axes (extends this page's operator-as-trust-bridge thesis):
 1. **The OAuth scope identity is a separate input from the RBAC identity.** A username-only requester (no scope claim) is a standing ambiguity: the controller authorizes on the RBAC identity alone and ignores the scope restriction. Battery: enumerate the `TemplateInstance` requester shape (username-only vs. scope-bearing) and confirm whether the controller reads the scope claim before authorizing.
 2. **The scope-vs-RBAC gap is the finding.** The defect is not that the controller ignores RBAC (it does not); it is that the controller ignores the OAuth scope restriction. A positive is an action that is outside the token's scope but inside the user's RBAC permissions.
 3. **Fingerprint for red-team recon:** OpenShift `TemplateInstance` resources with a username-only requester (no scope claim); the controller's authorization path for the `TemplateInstance` CR; the scope-vs-RBAC decision table. Proof stops at a synthetic `TemplateInstance` with a marker scope claim in a disposable cluster, never a real cluster user or real token.
+
+## December 14 follow-up: Automation Portal / Automation Orchestrator operator authority ([GHSA-3v34-j829-h9vv](https://github.com/advisories/GHSA-3v34-j829-h9vv), critical 9.9, Automation Portal Operator; [GHSA-j8jg-qvhj-4fh6](https://github.com/advisories/GHSA-j8jg-qvhj-4fh6), critical 9.1, Automation Orchestrator Operator)
+
+Two source-review findings on the same operator-authority thesis:
+
+1. **Automation Portal Operator**: a tenant-created portal resource can cause a `Subscription` in `openshift-operators` or a cluster-scoped `ClusterExtension` to install the RHDH operator, using broader installation authority than the tenant possesses. A plugin preflight check can also contact a tenant-selected registry from the controller.
+2. **Automation Orchestrator Operator**: a tenant-controlled ingress hostname is copied into a `Route` created with the operator's broader custom-host authority. A separate status field publishes digests derived from Secret data, which may provide limited information about low-entropy values.
+
+Operator rules:
+
+1. **Operator-as-deputy-with-broader-authority.** The operator controller holds cluster-scoped authority (install, create Routes, read Secrets) that the tenant does not. Enumerate every tenant-writable CR field that the controller copies into a cluster-scoped resource (Subscription, ClusterExtension, Route, Service, Secret) and test whether the tenant's RBAC scope is enforced on the *destination* resource, not just the source CR.
+2. **Preflight checks are outbound-fetch surfaces.** A plugin preflight that contacts a tenant-selected registry is a controller-side fetch primitive; grep preflight/validation code for registry URLs, image references, and endpoint fields and probe them for SSRF and credential exposure.
+3. **Status fields are a disclosure channel.** A status field that publishes digests derived from Secret data is a low-entropy oracle; grep status-update code for `.status` writes that include hashes, digests, or derived values and test whether the digest is computable from public inputs.
+4. **Custom-host authority is a separate RBAC scope.** A tenant-controlled ingress hostname copied into a Route with the operator's broader custom-host authority means the tenant can influence the Route's host without holding the custom-host permission. Enumerate every CR field that becomes a Route/Service/Ingress host and test the tenant-vs-operator scope gap.
+
+Validation boundary: disposable OpenShift/RHDH cluster, synthetic portal resources and Routes only; never install production operators, never read real Secret data, never contact real registries.
