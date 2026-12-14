@@ -185,3 +185,17 @@ Operator rules:
 1. **ID-only calls are cross-table probes.** Grep the auth/data layer for handlers that accept an ID without a table qualifier (`v.string()` or `v.any()` ID arguments). For each, replay the ID against every table the caller can reach; a positive is the document being modified/deleted despite the caller's role.
 2. **The fix shape is explicit table-name passing or an ID-scoped wrapper.** The workaround replaces the `store` export with a wrapper that checks `normalizeId` against the expected table before delegating. Grep for `normalizeId`, `db.get(id)`, `db.patch(id, ...)`, `db.delete(id)` without a table name.
 3. **The same shape recurs in any policy wrapper that infers scope from an ID.** If the wrapper cannot resolve the scope, it must fail closed (return null / deny), not fail open.
+
+## December 14 follow-up: Convex-dev/auth phone sign-in account takeover + password brute force (GHSA-v5f6-vr9p-5pr6 + GHSA-8294-qrgq-r2pw)
+
+`@convex-dev/auth` before 0.0.99 has two same-day account-takeover legs in the sign-in path:
+
+- **Phone sign-in ATO (GHSA-v5f6-vr9p-5pr6, critical):** an unauthenticated attacker can sign in as another user of an app that configures a phone (SMS) sign-in provider. A variant lets the attacker add any phone number to their own account as verified without having access to that number. Convex rolled out a temporary server-side fix to cloud deployments (Free/Starter/Professional 2026-12-01, Business/Enterprise 2026-12-02), but self-hosted and local deployments are not protected until the package is updated to 0.0.99.
+- **Password brute force (GHSA-8294-qrgq-r2pw, critical):** `@convex-dev/auth` up to 0.0.98 does not apply its failed sign-in rate limit to every path that checks a password. An unauthenticated attacker who knows the email of an account can guess its password without a limit, even when the account is locked after failed sign-ins. A correct guess signs the attacker in as that user.
+
+Operator rules:
+
+1. **Rate limits are per-path, not per-account.** Grep the auth provider for every code path that checks a password or a verification code (`signIn`, `verify`, `complete`, `check`). A rate limit applied only to the primary sign-in route leaves sibling paths unlimited.
+2. **Phone sign-in is an identity-match boundary.** Grep for `type: "phone"` providers and the verification-code check. A phone provider that does not bind the code to the session or does not verify the code against the claimed number lets an attacker sign in as any user with a known phone number, or add any number to their own account as verified.
+3. **The fix shape is 0.0.99.** Grep for the version pin and the rate-limit policy. The server-side cloud mitigation is best-effort and does not cover self-hosted or local deployments, so the package version is the only reliable check.
+4. **The impact is full account takeover.** The attacker can read and change everything the user can. The attacker can only reach accounts of the application they are attacking, not other Convex deployments.

@@ -243,3 +243,16 @@ Operator rules:
 2. **The fix shape is a strict regex.** `convex@1.48.0` rejects any version that does not match `^precompiled-\d{4}-\d{2}-\d{2}-[\w.-]+$` before it downloads or runs a backend binary or a dashboard. That pattern allows no `/`, `\`, or `%`, so the version is always a single path segment and a single URL segment.
 3. **The file-deletion leg is a separate sink.** A version like `../../..` makes the CLI delete the user's home directory if the versioned directory exists but has no `convex-local-backend`. Test both variants: the URL-download variant (code execution) and the deletion variant (file deletion).
 4. **The `chmod +x` shell call is an unquoted exec sink.** The resulting path is passed to `child_process.exec` unquoted, so a version with shell metacharacters can inject commands. Grep for `chmod` and `child_process.exec` in the CLI source.
+
+## December 14 follow-up: Convex CLI hardcoded local deployment secret (GHSA-x7w9-v9f4-288p)
+
+Before `convex@1.41.0`, the Convex CLI started every local deployment with the same hardcoded instance secret, in the public source code of the `convex` package. An admin key is valid when it is encrypted with the instance secret and names the right deployment. The backend returns its deployment name to unauthenticated requests (`GET /instance_name`), so anyone can create an admin key for any running local deployment. The backend accepts cross-origin requests from any origin, with any headers, because browsers talk to it directly. A script on any website can send authenticated admin requests to `http://127.0.0.1:3210` (the default port of a local deployment), push a Node.js action, and run it on the developer's machine as the CLI user.
+
+The fix (1.41.0) generates a random instance secret for each local deployment. When it starts an existing deployment that uses the old secret, it generates new credentials.
+
+Operator rules:
+
+1. **Hardcoded secrets in public source are a standing admin-key oracle.** Grep the CLI source for the instance secret constant and the `keygen` call. A constant secret in the public package means any local deployment started before the fix is forgeable by anyone who knows the deployment name.
+2. **The deployment name is unauthenticated.** Grep for `GET /instance_name` and any endpoint that returns deployment metadata. The name is the only input needed to forge the admin key.
+3. **The backend accepts cross-origin requests.** Grep for `cors`, `Access-Control-Allow-Origin`, and the router. A local backend that accepts any origin is a browser-reachable target.
+4. **The fix shape is a random per-deployment secret.** Grep for the secret generation. A random secret per deployment means the admin key is not forgeable from public source.
