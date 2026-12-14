@@ -158,3 +158,13 @@ Operator rules:
 4. **Fingerprint:** `get_page()`, `getPage()`, `get_page()`, `getPageById()`, `get_page_by_id()` in any wiki/docs/knowledge-base product.
 
 Replayable boundary: disposable Repowise lab with two repos and a synthetic page in each; submit the in-scope `repo_id` with the foreign page id; capture the response. Never read a real page.
+
+## December 14 follow-up: RMQTT `rmqtt-acl` wildcard client-ID expansion (GHSA-2289-jwqc-mf4f)
+
+RMQTT through 0.24.0 contains an authorization bypass in the `rmqtt-acl` plugin that allows authenticated MQTT clients to access other clients' topics by supplying wildcard client IDs. Attackers can connect with a client ID of `+` or one containing a slash, expanding `%c` placeholder rules into broad topic filters to subscribe and publish on every device's isolated topics.
+
+Operator rules:
+
+1. **Wildcard client IDs are pattern-injection inputs.** The `%c` placeholder in ACL rules is substituted with the client ID, and the client ID is never validated for MQTT wildcard characters (`+`, `#`) at CONNECT. A client that connects with client ID `+` turns `sensor/%c/#` into `sensor/+/#`, cross-tenant read and write on every sibling tenant's topic tree from one CONNECT field.
+2. **The same shape recurs in any ACL engine that interpolates an identity string into a pattern.** Grep for `%c`, `%u`, `{clientId}`, `${username}`, and similar substitution tokens in the ACL plugin source. Test the identity field with `+`, `#`, `*`, `?`, `{}`, `..`, and slashes.
+3. **The precondition is pattern-based ACL configured.** Multi-tenant topic-naming conventions in docs/clients tell you the pattern shape before you ever connect. Enumerate the ACL rule shape from the broker's docs or config, then connect with a wildcard client ID.

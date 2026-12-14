@@ -98,3 +98,17 @@ Tracked no-publish from this batch's neighborhood: Zettlr before 4.11.0 unvalida
 - SSO email-linking lineage: [Sept 16 IdP authority page](2026-09-16-zitadel-keycloak-nezha-identity-provider-authority-boundaries-ghsa.md) (Pingvin Share `email_verified`, Twenty pending invite tokens).
 - Guard-vs-route registration and public-config credential reads: [Oct 9 Nginx UI wave](2026-10-09-nginx-ui-coordinated-wave-node-secret-master-credential-2fa-flag-drift-and-incomplete-fix-router-family-ghsa.md), [Nov 13 NocoDB wave](2026-11-13-nocodb-wave-empty-admin-bootstrap-account-wide-tokens-and-unmasked-credential-reads-ghsa.md).
 - Merge-pollution filter erasure: Sept 18/21 SCIM `__proto__` folds (Padloc, toml-node lineage).
+
+## December 14 follow-up: ToolJet 4.0.11-lts coordinated wave (GHSA-3627-c7hf-9w69 / GHSA-mjph-4wg7-j84q / GHSA-2v8f-whr6-7m5j)
+
+Three new ToolJet advisories from the 4.0.11-lts wave, all information-disclosure or injection legs that extend the same "unauthenticated caller reaches internal state" theme:
+
+- **GHSA-3627-c7hf-9w69** (critical, ToolJet before 4.0.11-lts): SQL injection via `buildJoinQuery()` join_tables fields, column defaults, or privilege-check schema names. Builder accounts can execute SQL as the ToolJet Database admin by injecting unescaped join and column default values. Attackers can access other workspaces' tables or execute host commands when superuser.
+- **GHSA-mjph-4wg7-j84q** (high, ToolJet before 4.0.11-lts): `runQuery()` information disclosure. Unauthenticated attackers can read data source credentials from query run responses. Visitors of a public app can run its queries and extract unscrubbed headers, parameters and authentication values such as API keys, tokens and basic authentication credentials.
+- **GHSA-2v8f-whr6-7m5j** (high, ToolJet before 4.0.11-lts): `/api/login-configs/public` information disclosure. Unauthenticated attackers can retrieve LDAP bind passwords via the public login-configs endpoint, where `buildConfigs()` only filters keys containing `secret`.
+
+Operator rules:
+
+1. **buildJoinQuery() join_tables and column defaults are SQL injection surfaces.** Grep the query builder for `join_tables`, `column defaults`, and `privilege-check schema names`. Submit metacharacters through each field as a builder account; a positive is SQL executed as the ToolJet Database admin.
+2. **runQuery() responses are credential-echo surfaces.** Grep the query runtime for `runQuery()` and the response shape. Fetch a public app's query as an anonymous caller and diff the full response (including `metadata.request`, headers, parameters) for resolved secret values.
+3. **Public config endpoints filter by key name, not by sensitivity.** `/api/login-configs/public` filters keys containing `secret`, so any key that does not contain `secret` (e.g. `ldapBindPassword`, `bindPassword`) leaks. Grep the config builder for the filter logic and test keys that do not contain the filter token.

@@ -226,3 +226,20 @@ Operator rules:
 2. **Test both variants separately.** Wildcard CORS (direct `fetch` from an owned page, no DNS change) and classic rebinding (attacker hostname rebinds to `127.0.0.1`). A service that survives one often dies to the other.
 3. **The admin key is the impact.** With the key, the attacker deploys a Node.js action to the local deployment and runs it on the developer's machine as the CLI user. The finding is not "CORS header present"; it is "the key is readable and the key is sufficient for code execution."
 4. **Fingerprint the port.** The dashboard port is 6790 by default, but the CLI uses the next free port if 6790 is in use. Enumerate listening ports on the authorized workstation and probe each with `fetch` from an owned page.
+
+## December 14 follow-up: Convex CLI `backendVersion` from repo-controlled `config.json` (GHSA-9mw5-7p28-rvv4)
+
+`convex` 1.32.0 through 1.47.x reads the `backendVersion` field of a local deployment's `config.json` (which lives inside the project at `.convex/local/default/config.json`) without validating it. A crafted value makes the CLI download an executable from any GitHub release and run it, or recursively delete a directory outside the CLI's cache. An attacker only needs to get you to run Convex CLI commands in a project they control (a clone, a template, a PR you check out).
+
+The version is used as a path segment and as a URL segment: `versionedBinaryDir()` is `path.join(~/.cache/convex/binaries, version)`, and `getGithubDownloadUrl()` is `https://github.com/convex/convex-backend/releases/download/${version}/${filename}`. The URL parser treats `%2e%2e` as `..`, but `path.join` treats it as an ordinary directory name. A version like `%2e%2e/%2e%2e/%2e%2e/%2e%2e/<owner>/<repo>/releases/download/<tag>` resolves to a release on any GitHub repository while the cache path stays a valid new directory under `~/.cache/convex/binaries`. The CLI downloads the attacker's zip, extracts it, marks `convex-local-backend` executable, and runs it. The same happens to the local dashboard, which the CLI downloads from that release and serves on localhost.
+
+If the versioned directory exists but has no `convex-local-backend` in it, the CLI deletes the directory recursively. With `../../..`, that directory is the user's home directory.
+
+The resulting path was also passed to `chmod +x` through a shell (`child_process.exec`), unquoted.
+
+Operator rules:
+
+1. **Repo-controlled config fields are exec sinks.** Any `config.json` field that reaches a path join, a URL, or a shell command is a repo-trust boundary. Grep for `backendVersion`, `config.json`, `path.join`, `releases/download`, and `chmod` in the CLI source.
+2. **The fix shape is a strict regex.** `convex@1.48.0` rejects any version that does not match `^precompiled-\d{4}-\d{2}-\d{2}-[\w.-]+$` before it downloads or runs a backend binary or a dashboard. That pattern allows no `/`, `\`, or `%`, so the version is always a single path segment and a single URL segment.
+3. **The file-deletion leg is a separate sink.** A version like `../../..` makes the CLI delete the user's home directory if the versioned directory exists but has no `convex-local-backend`. Test both variants: the URL-download variant (code execution) and the deletion variant (file deletion).
+4. **The `chmod +x` shell call is an unquoted exec sink.** The resulting path is passed to `child_process.exec` unquoted, so a version with shell metacharacters can inject commands. Grep for `chmod` and `child_process.exec` in the CLI source.

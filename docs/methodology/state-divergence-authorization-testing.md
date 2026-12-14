@@ -175,3 +175,13 @@ Operator rules:
 1. **Verification codes are low-entropy credentials.** Grep the auth provider for the verification-code length, the rate-limiting policy, and whether the code is bound to the session. A 6-digit code with no rate limit is a brute-force target.
 2. **The fix shape is rate limiting + session binding.** Grep for the rate-limit policy and the session binding. A code that is not bound to the session can be replayed across sessions.
 3. **The impact is full account takeover.** The attacker can read and change everything the user can. The attacker can only reach accounts of the application they are attacking, not other Convex deployments.
+
+## December 14 follow-up: Convex-dev/auth cross-table document modification via caller-controlled IDs (GHSA-579h-4cfp-fh53)
+
+`@convex-dev/auth` before 0.0.96 lets an unauthenticated caller delete or modify a document in any table by ID. Convex IDs cannot be guessed, but they are often available within apps that query data (row lists, error strings, shared links), so an attacker who reads one document's ID can replay it against any table that accepts the same ID shape.
+
+Operator rules:
+
+1. **ID-only calls are cross-table probes.** Grep the auth/data layer for handlers that accept an ID without a table qualifier (`v.string()` or `v.any()` ID arguments). For each, replay the ID against every table the caller can reach; a positive is the document being modified/deleted despite the caller's role.
+2. **The fix shape is explicit table-name passing or an ID-scoped wrapper.** The workaround replaces the `store` export with a wrapper that checks `normalizeId` against the expected table before delegating. Grep for `normalizeId`, `db.get(id)`, `db.patch(id, ...)`, `db.delete(id)` without a table name.
+3. **The same shape recurs in any policy wrapper that infers scope from an ID.** If the wrapper cannot resolve the scope, it must fail closed (return null / deny), not fail open.
