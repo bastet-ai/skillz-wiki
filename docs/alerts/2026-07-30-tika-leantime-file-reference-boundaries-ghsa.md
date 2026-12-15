@@ -89,3 +89,15 @@ Operator rules:
 3. **Fingerprint the module-scoped authorization table.** Grep the file-serving code path for the module-to-permission mapping; any module with no entry is a default-allow. The fix shape is a single `clients.view` check on the `client` module, not a per-module allowlist.
 
 Validation boundary: disposable Leantime instance, synthetic client attachments only; never download production client files, never capture real encName values in report artifacts.
+
+## December 15 follow-up: Cornerstone Site Builder `looper_provider_csv_content` directory traversal ([CVE-2026-77796 / GHSA-h7pj-7gxv-7hrm](https://github.com/advisories/GHSA-h7pj-7gxv-7hrm), medium, Cornerstone Site Builder 7.9.8 and earlier)
+
+The `looper_provider_csv_content` parameter is validated with `filter_var` URL validation, which accepts PHP stream wrappers, so an unauthenticated attacker can read arbitrary files on the server via `php://filter` (base64-encoded exfiltration of otherwise unreadable files) and via `http(s)://` URLs (outbound SSRF). The builder is included in the x and pro themes by Themeco.
+
+Operator rules:
+
+1. **`filter_var` URL validation is not a confinement check.** PHP's `filter_var($x, FILTER_VALIDATE_URL)` accepts any scheme, including `php://filter`, `file://`, and `data://`. Grep for `filter_var` with `FILTER_VALIDATE_URL` (or `filter_var` with no scheme allowlist) in any path/URL-handling code and diff against the intended scheme set; the fix is an explicit scheme allowlist plus a resolved-path prefix check, not the validator.
+2. **`php://filter` is the exfil channel.** A `php://filter/read=convert.base64-encode/resource=/etc/passwd`-shaped value returns base64 of the file, so even files the attacker cannot read directly (e.g. outside the web root) are exfiltratable through the same parameter. Probe with a synthetic outside-root marker file planted in a directory the builder process can read; the base64 of the marker appearing in the response is the whole proof.
+3. **The same parameter is an SSRF sink.** `http(s)://` URLs are accepted, so the builder fetches attacker-controlled URLs server-side. Probe with an owned callback listener and record the exact URL and response handling; never fetch production URLs or internal services.
+
+Validation boundary: disposable Cornerstone instances, synthetic marker files only; never read production config, never fetch internal services, never trust the validator as proof of confinement.

@@ -723,3 +723,15 @@ Five WP/plugin legs from the Dec 2 06:31Z unreviewed wave, all on the same axis:
 - **Velociraptor: child-org admin reads root-org secret** (CVE-2026-132797 / [GHSA-qf5v-qg75-5xpw](https://github.com/advisories/GHSA-qf5v-qg75-5xpw), medium): root org admin creates secrets, controls org visibility, assigns secrets to users; an administrator in a child org could read a secret in the root org and assign their own users to it, leading to unintended use of credentials. **Durable rule: a multi-tenant secret store where a child-org admin can read a root-org secret is a cross-tenant disclosure surface; test the secret-read endpoint with a child-org admin and check what is returned.**
 - Tracked no-publish: none new.
 - Validation boundaries: lab WP installs with your own posts, disposable Subscriber/Contributor accounts, no real site options.
+
+## December 15 follow-up: Front End Users `<= 3.2.35` unauth privilege escalation via account-takeover ([CVE-2026-83529 / GHSA-fw99-qvj5-xcwc](https://github.com/advisories/GHSA-fw99-qvj5-xcwc), critical)
+
+The Front End Users plugin does not validate the user's identity before updating their details, so an unauthenticated attacker can change arbitrary users' email addresses and passwords, including administrators, and leverage that to gain access to their account. When the plugin's "Include WP Users" option is enabled, the attacker can authenticate as the targeted WordPress user account via the overwritten password.
+
+Operator rules:
+
+1. **An identity-field-to-UPDATE write with no ownership proof is an unauth ATO.** Grep for `wp_update_user`/`update_user_meta`/`update_user_meta` calls in the plugin's front-end profile/settings handlers and diff against the `current_user_can`/`is_owner` check; a missing check on the email/password field is the finding.
+2. **The overwritten email is the exploit chain, not the password.** The attacker sets the target's email to their own address, triggers the password reset flow, and logs in as the target. Battery: change email to attacker address, request password reset, complete reset, log in as the target.
+3. **The "Include WP Users" option gates the auth leg.** With the option enabled, the attacker authenticates via the overwritten password; without it, the email change alone is still reportable as an unauth profile write. Fingerprint the option state before claiming the full chain.
+
+Validation boundary: disposable Front End Users instances, synthetic accounts only; never change production user emails or passwords, never capture real credentials in report artifacts.
