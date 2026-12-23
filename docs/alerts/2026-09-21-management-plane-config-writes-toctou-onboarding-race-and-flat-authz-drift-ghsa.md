@@ -354,3 +354,9 @@ Operator rules:
 4. **Version fingerprint.** Affected: ACF Frontend Admin 3.30.2 before 3.30.6; fixed in 3.30.6. Confirm the exact version before claiming.
 
 Replayable boundary: disposable ACF Frontend Admin lab with a synthetic form configured with a privileged New User Role; submit the form as a Subscriber; capture the created user's role. Never create a real user.
+
+## fastCRW: operational routes mounted outside the API-key router (GHSA-qq8c-fch4-cxq7)
+
+In crw-server before 0.26.1, API-key authentication was applied only to the API router. Three operational routes were mounted on the base router and sat outside the auth boundary: `POST /admin/breakers/reset`, `GET /metrics`, and `GET /metrics/renderer-breakers`. A permissive CORS layer (`Access-Control-Allow-Origin: *`) additionally let any visited website drive them cross-origin.
+
+**Operator test:** enumerate every route registered on the base router versus the auth-wrapped router and probe the base-router set without credentials. Route-family mounting determines auth coverage more often than middleware configuration does.

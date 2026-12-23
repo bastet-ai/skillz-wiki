@@ -567,3 +567,9 @@ Twenty `< 2.74.0` exposes `personalInviteToken` in unauthenticated `signUp`, `si
 - **Token-in-response audit:** grep every auth-adjacent API response (sign-in, sign-up, current-user, session refresh) for fields that are themselves credentials or delegation tokens (invite tokens, reset tokens, API keys, refresh material). A token echoed to an unauthenticated caller is a claim primitive.
 - **Invitation-claim lifecycle test:** for every invite/accept flow, enumerate which fields the server binds the claim to (email, token, account ID) and whether the token is visible before the claim is authorized.
 - **Email-verification precondition:** record whether the claim path requires verified email; unverified-email claim paths accept attacker-registered addresses.
+
+## Snowflake workload-identity attestation before host validation (GHSA-q57w-g8rw-8595)
+
+In affected Snowflake drivers, WORKLOAD_IDENTITY authentication minted a cloud workload-identity token and attached it to the login request without verifying that the configured host was a Snowflake endpoint. An attacker who could modify the connection configuration captured a fresh attestation at a host they controlled and replayed it to Snowflake for its remaining lifetime. On Azure, the token audience was also taken from connection configuration, so a non-Snowflake resource audience could be requested.
+
+**Operator test:** configure a lab driver with an owned host and observe whether a workload-identity token is minted and sent before any host validation. Attestation must be bound to the destination that will accept it.

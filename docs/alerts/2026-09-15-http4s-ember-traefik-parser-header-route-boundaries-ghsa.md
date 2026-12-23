@@ -330,3 +330,9 @@ Traefik's ForwardAuth middleware sends its authentication subrequests through a 
 - **Same-class sibling:** the Oct 5 Fiddler Classic connection-pool cross-user channel (this page) is the same primitive at the proxy layer; the Oct 14 NIC ExternalAuth relay (this page) is the same primitive at the auth-header layer. Run all three batteries on the same target.
 
 Validation boundaries: lab Traefik with a known NTLM/Negotiate auth server, owned canary backend, no production traffic.
+
+## OpenDJ isInternalAddress IPv6 transition-address bypass (GHSA-97x5-8pm7-xfp7)
+
+The OpenDJ DSMLv2 gateway fetches `xsd:anyURI` values server-side. Its internal-address check (added in 5.1.2) refuses loopback, link-local, private, and reserved addresses, but does not recognize some IPv6 forms that embed an IPv4 address, so NAT64/6to4/Teredo-style encodings still reach internal hosts including the cloud metadata endpoint. The fetched content is stored as the attribute value, giving a read-back oracle.
+
+**Operator test:** submit `xsd:anyURI` attribute values encoded as IPv6 transition addresses of `169.254.169.254` and loopback to a lab OpenDJ gateway and diff the stored attribute content against the benign response. SSRF guards must canonicalize every embedded-IPv4 form, not just the literal v4 address.

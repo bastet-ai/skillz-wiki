@@ -151,3 +151,15 @@ Operator rules:
 4. **Fingerprint:** `/api/memories`, `/api/documents/*`, `auto_extract` in any MCP memory/document service.
 
 Replayable boundary: disposable mcp-memory-service lab with two stores and a synthetic memory in each; submit the in-scope store id with `auto_extract=true`; capture the response. Never read a real memory.
+
+## OpenClaw 2026-12-22 wave (7 GHSAs)
+
+- Workspace dotenv files could override provider credentials when a lower-trust caller or configured input path exposed data that should have stayed inside the trusted boundary. GHSA-4pqj-3c56-5fqq, fixed in 2026.5.28.
+- OpenShell filesystem mutations (`remove`, `mkdir`, `rename`) could race path validation and act on a different target after the sandbox path-safety check, mutating a host path outside the mirror root with process permissions. GHSA-crg9-c62w-j2p5, fixed in 2026.7.1.
+- Group activation changes could omit owner authorization; an authorized non-owner channel sender could change mention-based activation policy. GHSA-q9j5-4xr6-xqqw, fixed in 2026.7.1.
+- The cron tool accepted mixed-case payload kinds that passed the shell-execution guard and later normalized into command jobs, giving a steerable agent persistent host command execution. GHSA-8xxh-v4vc-qvm4, fixed in 2026.7.1.
+- `message.action` trusted spoofed requester provenance: a write-scoped caller in an identity-bearing Gateway deployment could supply another sender's identifier to channel authorization checks. GHSA-4wvr-f35r-f8w4, fixed in 2026.7.1.
+- Trusted-host DNS checks admitted `0.0.0.0` and `::`, letting a trusted hostname resolve to loopback despite SSRF destination checks. GHSA-72p2-79fg-pvph, fixed in 2026.8.1.
+- An untrusted workspace `.env` setting `CLOUDSDK_PYTHON_ARGS` was inherited by `gcloud` during Gmail setup, making the trusted Python interpreter execute attacker-supplied code with the host user's permissions. GHSA-5mrc-77hj-xjxv, fixed in 2026.8.1.
+
+**Operator note:** the cron mixed-case normalization and the `CLOUDSDK_PYTHON_ARGS` env inheritance are the two legs that generalize: check case-folding normalization in tool guards, and grep every subprocess launcher for inherited `*_ARGS`/`*_OPTIONS` environment variables that reach interpreter argv.

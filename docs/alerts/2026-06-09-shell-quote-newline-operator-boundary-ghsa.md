@@ -251,3 +251,9 @@ Operator rules:
 3. **The BatBadBut genealogy is a standing checklist item.** Any Windows spawn wrapper that escapes arguments for `cmd.exe` should be fingerprinted against the full battery: `\" & calc & \"`, `%VAR%`, trailing-dot/space command names, line breaks, backslash runs, and command-shape detection (quotes, spaces, tabs, commas, semicolons, `=`, trailing whitespace, `PATHEXT`).
 
 Validation boundary: lab Windows host, synthetic batch file; never read production data.
+
+## mcp-shell-server `git -c` allowlist bypass (GHSA-56qh-7rgp-wfgr)
+
+mcp-shell-server promises that an allowlisted `git` cannot run arbitrary commands, but its validator inspects only three config keys (`alias.*=!...`, `core.pager`, `core.sshCommand`). Any `git -c` key that makes Git execute an external command bypasses the denylist and yields RCE through an MCP client.
+
+**Operator test:** against an authorized MCP lab, enumerate Git config keys whose values Git interprets as commands (for example `core.editor`, `pager.<cmd>`, `filter.<name>.clean`) and confirm each reaches command execution through `git -c`. Denylists of command-invoking config keys always miss entries; the durable check is the count of unfiltered keys that still spawn processes.

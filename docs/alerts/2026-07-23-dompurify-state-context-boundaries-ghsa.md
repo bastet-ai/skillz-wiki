@@ -259,3 +259,9 @@ Operator rules:
 1. **SAFE_FOR_TEMPLATES is a single-pass string-matching guard, not a reparse-safe invariant.** The per-text-node strip and the post-walk string scrub both match `{{`/`}}` literally; neither accounts for how the returned string is parsed a second time by the consumer. The battery: split the expression across a removal boundary (nested `<form>`, orphaned end tags, disallowed elements) inside the sanitized output, then assign the result to `innerHTML` and check the marker fires.
 2. **The fix is in 3.5.0; the current stable default (3.4.18) is unaffected.** Test the exact DOMPurify version and the downstream template engine; do not assume the guard is effective.
 3. **Sibling genealogy:** this is the reparse-boundary sibling of the shadow-root leg (split expressions survive in attached shadow roots) and the IN_PLACE hook-detached-subtree leg. The sentence stays: the sanitizer's allow-list is not the boundary; the downstream consumer's reparse is.
+
+## sanitize-html SMIL attributeName extra-colon bypass (GHSA-8g6g-w2rq-xcmc)
+
+sanitize-html 2.18.0/2.18.1 still let a SMIL `<animate>` or `<set>` element animate a link's `xlink:href` to a `javascript:` URL when `attributeName` had an extra colon (`attributeName="xlink:href:x"`). The 2.18.0 fix (GHSA-374f-7chj-9948) removed animate/set when `attributeName` was `href` or `xlink:href`, but the extra-colon spelling survived and Chrome resolves it to `xlink:href`. Affects configurations that allow SVG animation elements.
+
+**Operator test:** on a lab sanitizer harness, animate `xlink:href:x` to `javascript:` under an SVG-animation-allowing config and confirm the browser resolves the attribute. Fix-bypass check: any allowlist match on attribute names must reject colon-suffixed variants, not just exact matches.

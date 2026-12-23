@@ -268,3 +268,9 @@ Operator rules:
 - **Advisory:** [GHSA-3936-cmfr-pm3m](https://github.com/advisories/GHSA-3936-cmfr-pm3m).
 - **Boundary:** the `--python-cell-magics` option value is placed in the cache filename without sanitization, so anyone controlling that argument can write cache files to arbitrary filesystem locations.
 - **Operator rule:** on CLI tools used in shared CI or editor integrations, inventory every option value that lands in a filename, cache key, or temp path and test it with a synthetic `../` value. Argument-to-path flows are a standing class in formatters, linters, and build tools.
+
+## NetBird daemon socket arbitrary file read as root (GHSA-28q5-j9qm-gx35)
+
+Any unprivileged local user can make the NetBird daemon read arbitrary files as root. The daemon socket at `/var/run/netbird.sock` accepts unauthenticated local requests; setting an arbitrary path through `RegisterUILog` and then requesting a debug bundle causes the root-privileged daemon to include that file in the bundle and upload it to a caller-controlled loopback endpoint.
+
+**Operator test:** on an authorized lab host, point the UI log path at a root-only canary file, request a debug bundle, and confirm the canary content returns through the bundle. Unauthenticated local sockets that accept filesystem paths are a standing file-read class on multi-user hosts.

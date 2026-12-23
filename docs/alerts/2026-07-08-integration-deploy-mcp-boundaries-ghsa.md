@@ -471,3 +471,9 @@ Operator rules:
 4. **The documented resolver and the tool's own `pcb_export_stats` both refuse the same strings.** The control is the documented resolver (`resolve_within_project`) and the tool's own `pcb_export_stats`, both of which refuse `../../../outside/control.csv` and `/work/outside/control.csv`. The export tools do not call either.
 
 Validation boundary: disposable MCP instance with a synthetic workspace root, marker files in scratch dirs, no real KiCad projects; never read host files or execute kicad-cli.
+
+## zeep WS-Security signature verification XSW (GHSA-26xg-pprf-xrpv)
+
+zeep's WS-Security signature verification (`zeep.wsse.signature.Signature`, `MemorySignature`, `BinarySignature`, `verify_envelope()`) is vulnerable to XML Signature Wrapping. Verification confirmed the signature was cryptographically valid for the elements it referenced, but never checked that the SOAP Body (the direct child of the Envelope) was among the signed elements, nor that the referenced `wsu:Id` was unique. An attacker holding any message signed by the trusted party could make zeep accept a message with an arbitrary unsigned SOAP Body.
+
+**Operator test:** against an authorized SOAP lab, move a legitimately signed Body into a nested element and insert a second unsigned Body under the Envelope, then confirm the server processes the unsigned body. Signature verification that does not bind the signed reference set to the element actually processed accepts wrapped messages.
