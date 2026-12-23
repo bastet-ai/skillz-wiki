@@ -357,3 +357,21 @@ tar-fs extracts archives where later entries traverse through earlier symlinks, 
 - **Validation boundary:** disposable unzipper instance, crafted ZIP with a `../<basename>-evil/` entry, marker file outside the destination. Never target production extraction roots.
 
 Sibling genealogy: this page's Nov 26 torchvision/lastversion/JAL cluster, the qbee prefix check (Nov 16), the GNOME Epiphany libarchive defaults (Nov 27), the busybox tar deferred-link escape (Oct 9), the December 2 node-tar waves, the December 5 tar-fs chain, and the December 7 unzipper sibling-prefix leg. The sentence stays: containment is a property of the extractor call, not the archive format.
+
+## December 17 follow-up: qbee transport intermediate-symlink bypass of the v1.26.25 fix ([GHSA-6jjj-57g2-ph6c](https://github.com/advisories/GHSA-6jjj-57g2-ph6c) / CVE-2026-55828, medium, CWE-22 / CWE-59, go.qbee.io/transport before 1.26.27)
+
+This is an incomplete fix of the same CVE tracked on the June 19 page (GHSA-f9m7-vc86-p6jj). v1.26.25 blocked the final-symlink overwrite variant by removing the target path and opening with `O_EXCL`, but validation evaluated the path lexically while the kernel resolved intermediate symlinks, so a directory component that is a symlink still escaped:
+
+- `d` is a symlink pointing to `.` (the current directory).
+- `evil` is a symlink pointing to `d/..`, which lexically collapses to the extraction root.
+- Then `evil/outside-dir/` (directory entry) and `evil/outside-dir/payload.txt` (file entry) extract to a path that passes validation and lands outside the destination.
+
+Fixed in v1.26.27 (commit `efafee959ac192f4082f2667f5c2adfd2afb8105`).
+
+Operator rules:
+
+1. **After a final-symlink fix, move the symlink one component inward.** Enumerate every position a symlink can occupy in an extraction chain: the final target, an intermediate directory component, and a directory created before its contents are written. The final-symlink check does not cover any of the others.
+2. **Validation target is lexical; kernel target is resolved.** The archive entry string is validated against the destination, then the kernel resolves `link/..` differently. Test payloads with symlink targets that lexically collapse into the root but resolve outside it (`d/..`, `./`, chained components).
+3. **Entry order is the primitive.** Directory or symlink entries that create the chain must precede the file entry. Build archives with a sequence: intermediate symlink, collapsing symlink, directory entry, payload file, and a marker file outside the root.
+4. **Fixed-version check:** qbee transport 1.26.25 and 1.26.26 remain vulnerable; require 1.26.27 or later.
+5. **Validation boundary:** disposable qbee transport instance, temp extraction root, marker file outside the root. Never run the archive against a production extraction directory.

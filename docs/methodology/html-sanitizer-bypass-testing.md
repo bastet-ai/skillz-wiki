@@ -147,3 +147,14 @@ Each library leaves characteristic output (attribute reordering, comment strippi
 - [ ] Submit `contenteditable=true` and check whether the host page renders user content inside a trusted page.
 - [ ] Submit `style` with `attr()` and check whether the host page renders user content with a `style` attribute.
 - [ ] Submit `template` with a marker processing instruction inside `math` or `svg`.
+
+## Config delimiter mismatch: space-separated deny_attribute lists
+
+Graby 2.5.1 and earlier (`j0k3r/graby`, fixed 2.5.2, [GHSA-rhpm-4qpj-gpx6](https://github.com/advisories/GHSA-rhpm-4qpj-gpx6)) configures htmLawed with `'deny_attribute' => 'style srcdoc'`. htmLawed normalises `deny_attribute` by stripping all whitespace first and then splitting on commas only, so the value collapses to the single token `stylesrcdoc`. The deny-set never contains `style` or `srcdoc`, and both attributes survive `safe` mode: `<div style="position:fixed;inset:0;z-index:2147483647;background:#fff">` and `<iframe srcdoc="<script>alert(document.domain)</script>">` pass unchanged.
+
+Operator rules:
+
+- **Test the config grammar, not the documented example.** A list option that is documented comma-separated but implemented by whitespace-strip then comma-split turns a space-separated list into one non-matching token. Submit space, tab, semicolon and mixed delimiters and diff the sanitized output.
+- **Fingerprint by output.** Send a benign `style` and `srcdoc` input; if both come back untouched, the deny-list entry did not take. `style` alone is CSS injection (overlay, attribute-selector exfil) and `srcdoc` is script execution inside the frame.
+- **Execution-adjacent attributes deserve their own matrix.** `style` and `srcdoc` are denied by intent in most sanitizers; treat a surviving instance as an XSS primitive, not a cosmetic finding.
+- **Validation boundary:** owned render path, marker payloads in a lab page; never point stored content at another user's session.

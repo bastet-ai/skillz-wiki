@@ -122,3 +122,17 @@ Record the canonical path and the denied/recorded write. The report states the p
 - Avoid overclaiming. Webview XSS alone without a host-bridge or file-write primitive is a weaker finding; pair it with the dispatch or write proof.
 - Treat the extension as a supply-chain artifact: note its install count, auto-update behavior, and that it is absent from typical SBOMs.
 - Keep every payload inert: canary strings, marker files, denied process/file sinks. No credential capture, no real persistence, no shared-machine execution.
+
+## December 16 follow-up: Coder VS Code extension lets workspace settings override machine-scoped security settings (CVE-2026-69154 / [GHSA-9q2g-22gh-hmgg](https://github.com/advisories/GHSA-9q2g-22gh-hmgg), high 7.8, CWE-15)
+
+- Affected: `coder.coder-remote` npm package 0.1.20 through 1.14.5; fixed 1.14.6.
+- A malicious repository's `.vscode/settings.json` can change security-sensitive `coder.*` settings that the extension later acts on. The named examples are `coder.headerCommand` and `coder.tlsCertRefreshCommand`, which the extension executes as shell commands. Other affected settings could redirect the Coder CLI binary or download source, inject CLI or SSH flags, replace TLS material, disable TLS verification, or change identity and credential-storage behavior.
+- The extension declared untrusted workspace support without preventing workspace-controlled settings from being consumed, so the issue also applied to untrusted workspaces. When the extension activates and reads the affected settings, attacker-controlled commands may execute with the victim user's privileges.
+- The fix marks security-sensitive settings as `machine` or `application` scoped in the VS Code extension manifest, so VS Code ignores workspace and folder values for those settings before they reach the extension.
+
+Operator rules:
+
+1. **Inventory workspace-overridable settings for every remote-development extension.** Read the extension manifest (`package.json` `contributes.configuration`) for settings whose scope is not `machine` or `application`, then shortlist settings that name commands, binaries, download URLs, TLS files, CLI flags, or identity providers.
+2. **Repo-controlled `.vscode/settings.json` is untrusted input.** In a disposable repository, set `coder.headerCommand` and `coder.tlsCertRefreshCommand` to marker commands (`/bin/sh -c 'touch /tmp/coder-marker'`) and open the repo in a lab VS Code profile with the extension enabled. Confirm the command runs at activation and in an untrusted workspace. Do not target real CLI downloads, TLS files, or user credentials.
+3. **Untrusted-workspace parity.** Confirm whether the extension declares `untrustedWorkspaces` support and whether security-sensitive settings are still read in restricted mode. A workspace-supported extension must treat repository settings as untrusted unless the manifest scopes them away.
+4. **Validation boundary:** lab-only profile, marker command, no real credentials or CLI paths; re-check the settings manifest after upgrading to 1.14.6.

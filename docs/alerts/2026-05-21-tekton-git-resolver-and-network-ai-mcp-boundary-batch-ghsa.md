@@ -30,3 +30,13 @@ This batch is durable because it turns two fresh advisories into replayable oper
 - Frame Network-AI findings as browser-origin to localhost MCP tool-control caused by empty-secret defaults plus wildcard CORS, not merely as “missing auth.”
 - Include the local bind address/port, server launch path, whether the secret was unset or empty, tool list, and one harmless cross-origin invocation proof.
 - Keep proofs scoped to marker writes, controlled callbacks, or authorization checks; avoid collecting real cluster Secrets, production tokens, or personal workstation data.
+
+## December 16 follow-up: Tekton Operator NamespaceSync legacy config lets a tenant namespace annotation request an SCC beyond the maximum (CVE-2026-151698 / [GHSA-5xr8-2vhj-j35p](https://github.com/advisories/GHSA-5xr8-2vhj-j35p), high 8.5, CWE-269)
+
+- Source review identified an SCC privilege escalation through the Tekton Operator's NamespaceSync behavior on legacy configuration. If `TektonConfig` lacks its OpenShift `SecurityContextConstraints` settings, a tenant-controlled namespace annotation may bypass the maximum-SCC check and cause the pipeline ServiceAccount to receive a requested SCC. This can relax workload restrictions beyond the tenant's own authority. Red Hat vulnerability reference: RHSB-2026-022; related CVE-2026-133354.
+- Operator rules:
+  1. **Omitted configuration is a live branch, not "unset means defaults."** Check whether TektonConfig has SCC settings populated; when absent, the operator falls into the legacy path where a namespace annotation flows into SCC selection. Enumerate TektonConfig fields and the NamespaceSync handler.
+  2. **Tenant annotations are attacker-controlled input to a cluster-scoped decision.** For every operator sync loop that reads namespace annotations, build the list of annotation keys the operator consumes and test a value that requests a wider SCC (for example `privileged` or a higher-priority SCC) from a lab tenant namespace.
+  3. **Test the maximum-SCC check directly.** In a lab OpenShift cluster, set TektonConfig without explicit SCC fields, add a tenant namespace annotation requesting an SCC above the configured maximum, create a PipelineRun, and record which SCC the pipeline ServiceAccount receives. Negative control: same test with SCC settings present in TektonConfig.
+  4. **Boundary to report:** tenant namespace to pipeline ServiceAccount SCC, not just a pod security policy mismatch. The finding is the tenant stepping outside its own authority via an operator-reconciled annotation.
+- Validation boundary: disposable OpenShift namespace, marker SCC request, no workloads that need real privileges; do not modify a production TektonConfig.
