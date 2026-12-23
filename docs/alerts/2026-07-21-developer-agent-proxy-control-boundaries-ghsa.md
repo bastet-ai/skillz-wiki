@@ -367,3 +367,9 @@ Report **malicious peer ref -> mapped loose-reference name -> canonical storage 
 - [ ] For GitPython, is each API call site, final argv, canonical synthetic path, read/write direction, and 3.1.57 rejection captured independently?
 - [ ] For GitPython 3.1.58 follow-ups, are transformed argv, reparsed config fields, submodule-name paths, synthetic error content, template selection, and read-tree output targets recorded without executing helpers or touching host files?
 - [ ] For go-git, are the storage backend, peer/refspec provenance, complete symlink chain, canonical final path, and denied syscall captured separately?
+
+## Mongoose `sanitizeProjection`: object/array projection values pass through as aggregation expressions (medium, 5.13 through 7.x)
+
+- **Advisory:** [GHSA-5554-xpxf-j3jr](https://github.com/advisories/GHSA-5554-xpxf-j3jr).
+- **Boundary:** `sanitizeProjection` only converted string projection values to numbers; object or array values are aggregation expressions in MongoDB 4.4+ and were passed unchanged, letting a caller copy any field (for example `{ name: { $concat: ['$password'] } }` or `{ name: ['$$ROOT'] }`) into another key and read index/sort keys via `$meta: 'indexKey'`.
+- **Operator rule:** on ODM query-sanitization options, test the sanitizer against every JSON value type (string, number, object, array), not just the scalar the docs mention. Type-dependent sanitization gaps are a recurring class: the sanitizer that only handles the common case leaves the expression-shaped case open.

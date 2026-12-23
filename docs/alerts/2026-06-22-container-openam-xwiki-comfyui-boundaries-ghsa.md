@@ -262,3 +262,9 @@ Operator rules:
 2. **The write-target and the validation-target are different parameters.** The advisory's primitive is a `providerRootDirectory` that is validated by one parameter and written by another; the packaged-deployment download is the read sink. Battery: set `providerRootDirectory` to a `..`-climbing value, trigger the build, download the deployment, and confirm the marker file outside the checkout root is present.
 3. **The precondition is the Git-connected provider.** In 2.6.0/2.6.1 only the Entire Git provider is affected; other providers may already enforce containment. Fingerprint the provider before scoring.
 4. Validation: lab Appwrite instance, disposable function/site with a synthetic `providerRootDirectory`, marker file outside the checkout root, never read real production files.
+
+## Black cache filename: CLI option value written to the cache path unsanitized (high, fixed 26.3.1)
+
+- **Advisory:** [GHSA-3936-cmfr-pm3m](https://github.com/advisories/GHSA-3936-cmfr-pm3m).
+- **Boundary:** the `--python-cell-magics` option value is placed in the cache filename without sanitization, so anyone controlling that argument can write cache files to arbitrary filesystem locations.
+- **Operator rule:** on CLI tools used in shared CI or editor integrations, inventory every option value that lands in a filename, cache key, or temp path and test it with a synthetic `../` value. Argument-to-path flows are a standing class in formatters, linters, and build tools.

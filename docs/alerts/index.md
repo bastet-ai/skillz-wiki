@@ -1,5 +1,7 @@
 # Alerts
 
+- [Code-review MCP and ML model-loading boundaries (5 GHSAs)](2026-12-23-code-review-mcp-and-ml-model-loading-boundaries-ghsa.md)
+
 High-signal incident notes, malware waves, CVE writeups, and active defensive references.
 
 ## How to use alerts

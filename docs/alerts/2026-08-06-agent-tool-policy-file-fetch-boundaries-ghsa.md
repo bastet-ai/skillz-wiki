@@ -510,3 +510,9 @@ The Quarkus MCP server tracks client requests by ID; a flaw in that tracking let
 - **Request-ID predictability test:** on any multi-client RPC/MCP server, enumerate how request IDs are assigned (sequential, timestamp-derived, random) and whether IDs are scoped per connection. Predictable or unscoped IDs allow cross-client response injection.
 - **Cross-client answer battery:** open two client sessions, issue a request from client A, then attempt to answer it from client B with a guessed or observed ID, and check which response the server adopts.
 - **ID-scoping grep:** confirm request-ID namespaces are per-connection or per-session before assuming isolation between co-tenant clients.
+
+## Ruflo PluginDiscoveryService: registry signature verification never checks the signature (high, before 3.7.0-alpha.70)
+
+- **Advisory:** [GHSA-hf7x-gg8c-254r](https://github.com/advisories/GHSA-hf7x-gg8c-254r).
+- **Boundary:** `verifyRegistrySignature()` does not check the Ed25519 signature and `discoverRegistry()` keeps using unverified registries, so an attacker on the network path or controlling a malicious IPFS gateway can serve a forged registry pointing to attacker-controlled tarballs that users install with default network, filesystem, memory, and hooks permissions.
+- **Operator rule:** on agent plugin/marketplace discovery, verify the signature check actually runs, not just that a verify function exists. A `verify*` function that never compares the signature is a no-op gate; confirm by serving a registry with an invalid signature through a lab gateway and checking whether discovery still proceeds.
