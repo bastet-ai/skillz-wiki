@@ -742,3 +742,18 @@ Mage AI through 0.9.81 skips the `BaseApiHandler` login check in `mage_ai/server
 - **Flag-enforcement parity audit:** when a security flag (REQUIRE_USER_AUTHENTICATION, enforce_auth, strict mode) exists, enumerate every handler that bypasses the shared auth middleware and verify each one checks the flag directly. A flag that gates only some routes is a partial control.
 - **Subclass/override auth-skip grep:** search for handler classes that override or short-circuit the base auth method (the Mage AI shape is a subclass skipping the parent's login check).
 - **Token-read via unauthenticated API:** when unauthenticated endpoints return schedule tokens or trigger variables, treat them as credential-disclosure legs, not just missing auth.
+
+## December 23 second follow-up: Apache APISIX Ingress Controller pair, the admission webhook takes unauthenticated cluster-network input and writes into the gateway, and Ingress/route resources reach the Admin API key (GHSA-33jj-7wm4-79v6 / GHSA-9xm4-g4jx-89f7)
+
+The APISIX Ingress Controller family (fourth fold after the Oct 1 plugin trio and the Nov 13 seven-leg wave). Two legs, both fixed in 2.3.0:
+
+- **Admission webhook missing authentication → gateway RCE plus cross-namespace Secret read** (GHSA-33jj-7wm4-79v6, high, APISIX Ingress Controller 2.1.0–2.2.0). Any workload that can reach the webhook over the cluster network can run arbitrary code in the APISIX gateway and obtain Secrets from any namespace, without Kubernetes permissions or the Admin API key. The webhook is enabled by default in the Helm chart; the gateway must be APISIX 3.15.0+ in standalone mode or 3.17.0+ with etcd. The boundary is the admission-webhook trust decision: the webhook receives cluster-internal requests that are not authenticated as the workload submitting them, so every object-creation path that routes through it is an unauthenticated write into a privileged controller.
+- **Ingress/route resource injection → Admin API key disclosure** (GHSA-9xm4-g4jx-89f7, high, APISIX Ingress Controller 2.0.0–2.2.0 with APISIX 3.17.0–3.21.0). A user who can create Ingress or route resources in a watched namespace obtains the gateway's secrets, including the Admin API key, for full gateway control. This is the same cross-namespace binding shape as the Traefik middleware legs: the controller trusts namespace-scoped resources to configure a cluster-wide data plane.
+
+Operator rules (APISIX family, cumulative):
+
+1. **Webhook trust-decision inventory:** when a controller exposes an admission webhook, enumerate which requesters reach it and what the webhook writes. A webhook that trusts cluster-network reachability as identity is an unauthenticated write into the controller.
+2. **Resource-to-secret binding check:** when a namespace-scoped resource (Ingress, route, policy) can bind to cluster-wide credentials (Admin API keys, shared secrets), test whether a lower-privilege namespace can reference them.
+3. **Version-pair matrix:** these legs are gated on (controller version, gateway version, mode) tuples; record all three before scoring. Standalone vs etcd mode changes the affected band.
+
+Validation boundary: prove both legs with disposable namespaces and canary secrets only; never read production gateway secrets or run arbitrary code in a live gateway. KEV: neither CVE is catalogued as of 2026.12.22; watch for APISIX Ingress Controller entries.
