@@ -757,3 +757,7 @@ Operator rules (APISIX family, cumulative):
 3. **Version-pair matrix:** these legs are gated on (controller version, gateway version, mode) tuples; record all three before scoring. Standalone vs etcd mode changes the affected band.
 
 Validation boundary: prove both legs with disposable namespaces and canary secrets only; never read production gateway secrets or run arbitrary code in a live gateway. KEV: neither CVE is catalogued as of 2026.12.22; watch for APISIX Ingress Controller entries.
+
+## Dataverse thumbnail route skips parent-object permission checks (GHSA-5m9p-44x3-cv5f / CVE-2026-158715, before 6.13)
+
+`GET /api/access/fileCardImage/{fileId}` renders thumbnails of image, PDF, and zipped shapefile files without the `DownloadFile` and `ViewUnpublishedDataset` permission checks the primary download route enforces. Sequential file IDs make the gap enumerable. Rule: **derived-content routes (thumbnails, previews, metadata extracts, signed-URL minters) inherit the authorization of the parent object, and frequently don't.** When you find a primary route that checks object-level permission, enumerate the sibling routes that render or expose the same object and diff their check lists. Validation boundary: lab Dataverse instance, synthetic datasets and files only.

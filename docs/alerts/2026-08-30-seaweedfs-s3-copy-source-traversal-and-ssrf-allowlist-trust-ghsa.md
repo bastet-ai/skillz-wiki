@@ -148,3 +148,12 @@ Operator rules extending this page's copy-source family:
 3. **The traversal check is on the wrong substring.** `IsObjectNameValid` rejects keys that resolve to `..`-escapes, but only the validator's (wrong) `object` substring is ever passed to it; the backend's `srcObject` is never re-checked. Audit rule: whenever a traversal check is applied to a parsed value, confirm the value passed to the check is the same value the sink consumes.
 4. **The working directory is the root.** The process `chdir`'d to the gateway root, so `filepath.Join(srcBucket, srcObject)` resolves relative to the gateway root, not the process cwd. Battery: confirm the process cwd and the gateway root before claiming the escape; the resolved path is `filepath.Join(srcBucket, srcObject)` relative to the gateway root.
 5. **Validation boundary:** lab Versity Gateway instance, synthetic buckets, synthetic files; never target production buckets or real TLS private keys.
+
+## 8. SeaweedFS S3: multipart staging parts and retention/legal-hold enforcement gaps (GHSA-5w3m-7gr9-8m3f / CVE-2026-158712, GHSA-vrg2-88w9-8gwx / CVE-2026-158713, through 4.59)
+
+Two authorization legs on the S3 API that extend this page's S3 authz-drift theme:
+
+1. **Multipart staging parts under `.uploads` are directly addressable (GHSA-5w3m-7gr9-8m3f / CVE-2026-158712, medium).** Authenticated users can list, read, copy, overwrite, inject, or delete another identity's multipart upload parts, bypassing the `s3:GetIncompleteUpload` check, and tamper with assembled objects. Rule: when an API exposes an internal staging namespace (`.uploads`, `.part`, `*.tmp`), enumerate every operation (list/read/copy/overwrite/delete) against a *second identity's* staged parts, not just the caller's own.
+2. **COMPLIANCE retention and legal hold accepted on buckets without Object Lock (GHSA-vrg2-88w9-8gwx / CVE-2026-158713, high).** `enforceObjectLockProtections()` skips checks when COMPLIANCE retention or legal hold is set on a versioned bucket lacking Object Lock configuration, so object versions reported as protected are deletable. Rule: retention/legal-hold features are authorization inputs; test whether the enforcement function is gated on configuration presence rather than on the feature being enabled.
+
+Validation boundary: disposable two-identity SeaweedFS lab buckets only; synthetic objects and synthetic multipart uploads; never mutate production buckets or real object versions.
