@@ -559,3 +559,13 @@ Operator rules:
 - **Treat every disclosed token as a candidate credential on every sibling route family.** After extracting a token from any disclosure, replay it against the app's other auth gates (invoke routes, webhooks, MCP transport, admin proxies). A token that works on route B converts route A's info leak into an auth bypass; report both legs and prove the second against the route the token was scoped to.
 - **Billable impact is impact.** Quota consumption against the owner's provider account is a concrete loss statement, same framing as this page's provider-funded-operations leg; include metered-call proof (one invoke, redacted usage response) rather than only the token disclosure.
 - Validation boundary: your own lab Flowise with a disposable chatflow and a fake MCP bearer canary you minted; never invoke a third party's flow against their provider account.
+
+## Dec 23 fold: vector-store `basePath` filesystem write
+
+GHSA-w6v6-49gh-mc9w (CVE-2026-56273) covers the Faiss and SimpleStore (LlamaIndex) vector store implementations accepting a `basePath` parameter from user-controlled input and passing it directly to filesystem write operations without sanitization. An authenticated attacker with the `documentStores:upsert-config` permission can write vector store data to arbitrary locations on the server filesystem.
+
+Operator note: in low-code/agent platforms, node-level configuration fields that name output paths are filesystem-write sinks. Inventory every node input that reaches a path or filename parameter and test it for traversal before assuming the platform confines writes to its data directory.
+
+- Advisory: https://github.com/advisories/GHSA-w6v6-49gh-mc9w
+- CVE record: https://nvd.nist.gov/vuln/detail/CVE-2026-56273
+- Fix PR: https://github.com/FlowiseAI/Flowise/pull/5729
