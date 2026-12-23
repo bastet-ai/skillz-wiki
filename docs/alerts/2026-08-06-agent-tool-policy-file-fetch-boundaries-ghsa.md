@@ -501,3 +501,12 @@ Operator rules:
 - **Agent-config backup files are a standing credential-leak channel.** For any agent tool that creates `.bak` snapshots or new config files, enumerate the file modes and confirm they are `0600` (owner-only). Battery: run the install/backup command, then `stat` the `.bak` file; the positive is mode `0644` (or looser) on a file that contains credentials. Grep fingerprint: `backupOnce`, `writeIfChanged`, `.bak`, `os.WriteFile` with mode `0644`.
 - **Session IDs are untrusted argv/shell inputs.** For any agent tool that reads session IDs from transcript files or SQLite stores and passes them into a command, enumerate the sink (`--exec` argument injection, shell syntax in printed command, leading-dash flag injection). Battery: plant a session ID with `--dangerously-skip-permissions` or `x; <command>`; the positive is the harness receiving the extra argument or the shell executing the injected command. Grep fingerprint: `resumeCommand`, `formatResumeCommand`, `strings.Fields` on the session ID.
 - **Proof boundary:** lab deja-vu with disposable agent configs and synthetic session IDs; never read host files or execute commands beyond the owned fixture.
+
+
+## December 23 follow-up: Quarkus MCP request-ID confusion across clients (GHSA-29hv-q5hx-v4q6)
+
+The Quarkus MCP server tracks client requests by ID; a flaw in that tracking lets one client answer a request intended for another client by sending a specially crafted message with a predicted ID, causing the server to use malicious data instead of the real client's response (CVE-2026-157949).
+
+- **Request-ID predictability test:** on any multi-client RPC/MCP server, enumerate how request IDs are assigned (sequential, timestamp-derived, random) and whether IDs are scoped per connection. Predictable or unscoped IDs allow cross-client response injection.
+- **Cross-client answer battery:** open two client sessions, issue a request from client A, then attempt to answer it from client B with a guessed or observed ID, and check which response the server adopts.
+- **ID-scoping grep:** confirm request-ID namespaces are per-connection or per-session before assuming isolation between co-tenant clients.

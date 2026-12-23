@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Gravitee API Management SpEL plan selection rule: plan-manager stored expression evaluated by the gateway on every request, code execution as the service account (GHSA-m283-5862-xf62, CVE-2026-158335)**](alerts/2026-12-23-gravitee-spel-plan-selection-rule-stored-expression-injection-ghsa.md)
 - [**Vaadin Flow raw-body upload limit bypass, non-integer v-uiId session lock leak, and client-request component legs: unbounded multipart body, locked session DoS, and unreserved @v- JSON keys (10 GHSAs, 2026-12-18 to 2026-12-22)**](alerts/2026-12-22-vaadin-wave-raw-body-upload-limit-bypass-session-lock-leak-and-client-request-legs-ghsa.md)
 - [**KEV wave (35 CVEs): MiCollab AWV unauthenticated command injection and hardcoded credentials, Veeam Service Provider Console agent impersonation, FortiWeb, Barracuda ESG, PingAM self-registration, plus December 22 ServiceNow unsafe reflection and Apple MobileBackup SQL injection**](alerts/2026-12-18-kev-wave-micollab-awv-veeam-spc-fortiweb-and-revived-web-cves.md)
 - [**Response header injection escalation: Firefox bare-LF splitting, Clear-Site-Data session fixation, No-Vary-Search cache poisoning, reporting-header exfiltration with a 68-year NEL logger, and Content-Encoding XSS past escaped bodies (PortSwigger Research, 2026-12-17)**](methodology/response-header-injection-escalation-testing.md)

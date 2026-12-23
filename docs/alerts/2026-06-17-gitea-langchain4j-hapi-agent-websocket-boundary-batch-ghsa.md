@@ -194,3 +194,12 @@ Multi-tenant SmileCDR deployments (HAPI FHIR-based CDR) let an attacker authoriz
 - **Identity-provenance precedence inside request bodies.** The wiki's credential-transport parity rule extends one layer deeper: when an identity/tenant/compartment value can arrive from *both* a trusted source (auth context, validated header) and request-content (bundle entries, resource meta), diff which one wins at the write/read sink. Probe shape: authenticated as tenant A, submit a bundle whose entries carry tenant B's partition/identity fields, then check tenant B's read-back, positive/negative control in two requests.
 - **Default-off entitlement is the fingerprint.** "Does not enforce ... by default" in a security-feature description means a valid single-tenant credential is already a cross-tenant primitive until an operator flips a flag nobody documents. On multi-tenant health/CDR FHIR targets, ask the *config posture* question (is partition enforcement on?) before concluding isolation is real.
 - Same-wave tracked no-publish: HAPI FHIR unauthenticated compressed-decompression DoS (36fr/113873), decompression-bomb class, no new axis.
+
+
+## December 23 follow-up: Forgejo C-quoted path bypasses protected-file patterns (GHSA-3m5w-9p38-46xw)
+
+Forgejo `< 15.0.14`, `16.x` through 16.0.7, and `< 17.0.4` returns C-quoted paths from `GetAffectedFiles()`, and `CheckFileProtection()` fails to match them against protected-file patterns. Collaborators with write access can modify protected files (CI workflows on protected branches) using filenames containing double quotes, backslashes, or control bytes (CVE-2026-158355).
+
+- **Encoding-normalization authz bypass:** when an authorization check compares a canonical form of a value against a pattern list, test every encoding the system accepts on write (quoted, escaped, Unicode-escaped, control-byte) against the check's comparison form. The bypass class is "write accepts encoding X, check compares undecoded form".
+- **Protected-path pattern sweep:** enumerate protected-file/protected-branch pattern lists in git forges and test each pattern with quoted, backslash-escaped, and control-byte filename variants.
+- **Same-product re-sweep rule:** Forgejo is Gitea-lineage; a Gitea-era protected-file check that was fixed in Gitea may still exist in Forgejo forks. Diff the relevant function across both codebases.

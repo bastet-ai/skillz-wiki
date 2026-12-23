@@ -558,3 +558,12 @@ Operator rules:
   3. **Identity-match field inventory:** for every social-login plugin, list the lookup predicate (email, provider ID, username, display name) and whether it is compared for equality or used as a filter. An empty value must be rejected before the lookup, not passed as a wildcard.
   4. **Takeover is deterministic, not targeted:** because the empty value drops the filter, the first matching linked user is logged in. The proof is a session for that first linked user, and the admin case is the impact when that first linked user is an administrator.
 - Validation boundary: disposable WordPress site with WP Steam Auth 0.6.4, two lab accounts with linked Steam IDs, and marker-only sessions; do not point the callback at real Steam accounts or capture third-party sessions.
+
+
+## December 23 follow-up: Twenty workspace invitation claim via leaked invite token (GHSA-xx8r-x44x-ff2f)
+
+Twenty `< 2.74.0` exposes `personalInviteToken` in unauthenticated `signUp`, `signIn`, and `currentUser` responses; an attacker registering the invitee's email can redeem it via `signUpInWorkspace` or password sign-in to join the workspace with the invitation's role (critical, CVE-2026-158336).
+
+- **Token-in-response audit:** grep every auth-adjacent API response (sign-in, sign-up, current-user, session refresh) for fields that are themselves credentials or delegation tokens (invite tokens, reset tokens, API keys, refresh material). A token echoed to an unauthenticated caller is a claim primitive.
+- **Invitation-claim lifecycle test:** for every invite/accept flow, enumerate which fields the server binds the claim to (email, token, account ID) and whether the token is visible before the claim is authorized.
+- **Email-verification precondition:** record whether the claim path requires verified email; unverified-email claim paths accept attacker-registered addresses.

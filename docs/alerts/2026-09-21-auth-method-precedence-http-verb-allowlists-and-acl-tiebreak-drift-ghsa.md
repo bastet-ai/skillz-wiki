@@ -733,3 +733,12 @@ Operator rules:
 3. **Per-owner checks on multi-step approval workflows.** The KRA retrieval leg is the approval-workflow IDOR shape: the request was already approved, but retrieval never verifies that the requesting agent owns the request. Enumerate every KRA operation that references a request ID or key ID and compare the agent who can call it against the expected owner.
 4. **Per-realm authorization parity.** The key-status endpoint skips the realm check its sibling key-record operations perform. Build a matrix of KRA operation x realm of agent x realm of key, and test an agent authorized in one realm against a key in another. This is the Dogtag lookup-ordering and EST fail-open family on this page applied to the KRA boundary.
 5. **Validation boundary:** disposable CA with synthetic keys and a lab agent account in two realms; never request recovery of production keys or export private key material outside the lab.
+
+
+## December 23 follow-up: Mage AI event handlers skip auth despite REQUIRE_USER_AUTHENTICATION (GHSA-m6vh-4g3p-pq38)
+
+Mage AI through 0.9.81 skips the `BaseApiHandler` login check in `mage_ai/server/api/events.py` event handlers even when `REQUIRE_USER_AUTHENTICATION` is enabled. Unauthenticated callers can post events, manage event matchers on any pipeline schedule, and read schedule tokens and trigger variables (CVE-2026-158329).
+
+- **Flag-enforcement parity audit:** when a security flag (REQUIRE_USER_AUTHENTICATION, enforce_auth, strict mode) exists, enumerate every handler that bypasses the shared auth middleware and verify each one checks the flag directly. A flag that gates only some routes is a partial control.
+- **Subclass/override auth-skip grep:** search for handler classes that override or short-circuit the base auth method (the Mage AI shape is a subclass skipping the parent's login check).
+- **Token-read via unauthenticated API:** when unauthenticated endpoints return schedule tokens or trigger variables, treat them as credential-disclosure legs, not just missing auth.
