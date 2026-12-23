@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Apache Kafka OAUTHBEARER default validator silently accepts unsigned JWTs when the JWKS URL is unset, residual of CVE-2026-33557 (GHSA-j27v-m9ww-p89m)**](alerts/2026-12-23-kafka-oauthbearer-default-validator-unsigned-jwt-fallback-ghsa.md)
 - [**Blackboard LMS tenant authz wave: foreign-tenant IDs accepted across five controllers, Chatwoot webhook without auth, plus InsForge OAuth email-link takeover and Komodo API-secret impersonation (13 GHSAs)**](alerts/2026-12-23-blackboard-lms-tenant-authz-insforge-oauth-email-ato-and-local-daemon-origin-validation-ghsa.md)
 - [**OpenAM wave: XACML import instantiates arbitrary classes before the type check, CRL fetch before trust-chain validation, pre-auth LDAP injection, stored entitlement-listener SSRF, unauthenticated Liberty ID-FF (8 GHSAs, up to 16.1.2)**](alerts/2026-12-23-openam-wave-xacml-class-loading-crl-ssrf-and-ldap-injection-ghsa.md)
 - [**Code-review MCP get_review_context path traversal via planted instructions, plus Keras from_config safe-mode skip, Transformers tokenizer_config file read, and ngboost pickle (5 GHSAs)**](alerts/2026-12-23-code-review-mcp-and-ml-model-loading-boundaries-ghsa.md)

@@ -53,3 +53,13 @@ These advisories are durable for operators because they expose reusable trust-bo
 - Lead with the crossed boundary: **client-supplied forwarded-IP header to upstream trust decision**, **username existence to timing side channel**, or **STOMP send/consume permission to address-routing mutation**.
 - Include affected version, topology, trust consumer, raw request or STOMP frame shape, positive/negative decision table, and synthetic marker values.
 - Avoid claiming full access-control bypass unless the target actually uses the spoofed IP or routing-type mutation for a privileged decision in the tested deployment.
+
+## December 23 follow-up: Artemis permission-model drift across MQTT, shared queues, and cleanup paths (3 GHSAs)
+
+Three broker permission checks that diverge from the permission the caller actually holds:
+
+- MQTT queue deletion by subscribe (GHSA-34r8-4g69-grr7 / CVE-2026-96811, Apache Artemis 2.29.0-2.44.0 / 2.50.0-2.57.0, fixed 2.58.0): a client lacking CONSUME permission attempts to subscribe to another client's queue; the broker correctly denies consumer creation but its cleanup path unconditionally deletes the queue regardless of whether this call created it, so a failed subscribe destroys another client's messages. This is a cleanup-path authorization miss: the permission check happens at creation, not at deletion.
+- MQTT client ID injected into an internal filter selector (GHSA-w5q5-2mq2-3whg / CVE-2026-96397, fixed 2.58.0): an unescaped, attacker-controlled MQTT client ID is embedded in an internal filter selector, letting a low-privilege client inject an `OR` clause via a crafted client ID to delete another client's durable subscription record. The sink is selector grammar, not a query API, so the usual SQLi checklists do not apply; the rule is that any value interpolated into an internal selector or expression language is an injection candidate.
+- Shared-queue creation bypasses the `createAddress` check (GHSA-33fq-5722-qwgp / CVE-2026-97684): with automatic address creation enabled (the default), creating a shared queue (JMS 2.0 shared/shared-durable, Core and AMQP shared-queue features) does not require the `createAddress` permission that the same action requires through other paths, so a user with `createDurableQueue` or `createNonDurableQueue` but not `createAddress` can create or update addresses. This is a feature-family parity miss: the permission model is enforced per protocol feature, not per underlying operation.
+
+Operator rule: for brokers, test permission checks per feature family (shared queues, durable subscriptions, cleanup-on-failure paths) rather than per client API, and treat cleanup/deletion code as a separate authorization surface from creation.

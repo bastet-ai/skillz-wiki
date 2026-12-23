@@ -98,3 +98,7 @@ Operator rules:
 3. **The fix is in 6.13.13 / 7.8.14 / 8.24.10 / 9.12.2; the current stable default is unaffected.** Test the exact Mongoose version; do not assume the guard is effective.
 
 Validation boundary: lab Mongoose app, synthetic `select: false` field; never read production data.
+
+## December 23 follow-up: own `__proto__` keys in query and aggregate options inject inherited options past app-level filtering (GHSA-cqwv-xc73-gjpv / CVE-2026-159080, medium, Mongoose < 9.13.5; fixed 6.13.15, 7.8.17, 8.24.14, 9.13.5)
+
+Own `__proto__` keys in query and aggregate options inject inherited options. Because an options object produced by `JSON.parse` can carry an own `__proto__` key, this bypasses application-level option filtering such as an intended `$match` for tenant isolation or a `select: false` field (for example a password hash). This is distinct from the `sanitizeFilter`/`sanitizeProjection` operator-shape bypasses above: the sink is option-object construction from JSON input, and the bypass vector is an inherited-option injection rather than an operator the sanitizer does not recognize. Operator rule: whenever application code filters or allow-lists request-supplied options objects before passing them to a data layer, test the `__proto__` own-key form, not only operator-name variants. Prove with synthetic tenant markers and a lab database; never test against production data.
