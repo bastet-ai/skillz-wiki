@@ -96,3 +96,9 @@ Four later advisories show why a fixed primary route is not enough for a multi-p
 7. Repeat every positive row on the stated fixed release or commit. Test legacy v1 separately because the reviewed records list no fixed v1 release; do not infer that a v2 fix protects it.
 
 Report these as five separate boundaries: **bulk route to skipped folder ACL**, **raw-vs-clean filename to block-list/policy-file bypass**, **empty auth component to SFTP no-client-auth**, **WebDAV MOVE to delete-policy bypass**, and **multipart filename to outside-root write**. Preserve protocol, listener, flags, authentication configuration, and synthetic-file preconditions; do not collapse them into generic unauthenticated filesystem access.
+
+## goshs hash-as-password and empty-credential guard (published 2026-12-23)
+
+goshs 2.0.0 before 2.1.9 accepts the stored bcrypt hash itself as the password on FTP, SFTP, and SMB, so any hash leaked via startup logs, process command lines, or config files authenticates. Separately, the Check() startup guard lets unauthenticated attackers reach command execution and catcher modes over the /?ws websocket when basic auth credentials are empty (for example a -b value of ':' or empty config credentials).
+
+**Operator check:** on any basic-auth server, try the stored hash value as the password; on empty-credential configs, probe the WebSocket command mode.

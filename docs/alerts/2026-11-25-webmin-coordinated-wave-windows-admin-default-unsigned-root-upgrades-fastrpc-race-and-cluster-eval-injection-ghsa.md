@@ -71,3 +71,9 @@ Operator rules:
 1. **Webhook URLs are credential-relay sinks.** Any admin-panel feature that lets a low-privilege user set a callback URL (monitor webhook, notification endpoint, status-page hook) is a credential-relay primitive: the stored monitor credentials (HTTP basic, FTP, LDAP, MySQL) are serialized into the query string. Sweep every `save_*.cgi`/`set_*.cgi` URL-setting form in the panel for the stored-credential fan-out.
 2. **Unencoded `page`/`LOGINURL` banner placeholder.** Any login-page banner that interpolates a request-supplied parameter into an `href` is an unauthenticated XSS. The `autofocus` handler pattern is the canonical breakout; sweep every login/redirect banner for the same shape.
 3. **Remote monitor history is a render sink.** A central admin panel that ingests `service_status` from remote servers is a stored-XSS surface: the remote server is the attacker. Sweep every remote-monitor ingest path for unescaped rendering.
+
+## Webmin miniserv sudo-rights check bypass (published 2026-12-23)
+
+Webmin through 2.680 lets local Unix users without sudo rights obtain a root Webmin session by bypassing the sudo-rights check in miniserv, logging in through /pam_login.cgi with their own password or through localauth without a password.
+
+**Operator check:** on any local panel that gates root by sudo rights, test whether the session token issuance path consults the same check as the module-access path.
