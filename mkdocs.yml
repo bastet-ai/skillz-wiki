@@ -80,6 +80,7 @@ nav:
       - Large-Scale Reconnaissance: methodology/large-scale-reconnaissance.md
       - Weak Public-Key Recon: methodology/weak-public-key-recon.md
       - orjson JSON Boundary Testing: methodology/orjson-json-boundary-testing.md
+      - Shared Sandbox Isolation Testing: methodology/shared-sandbox-isolation-testing.md
       - Client-Side Analysis: methodology/client-side-analysis.md
       - DOM Invader v3 Workflow: methodology/dom-invader-v3-workflow.md
       - Infrastructure Misconfiguration Weaponization: methodology/infrastructure-misconfiguration-weaponization.md
