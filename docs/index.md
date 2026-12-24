@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Lookyloo capture pipeline: window.open bypasses page-level Playwright route interception to read local files, and the pull allow-list compares one URL parse while fetching another (2 GHSAs)**](alerts/2026-12-24-lookyloo-capture-pipeline-route-interception-and-pull-allowlist-ghsa.md)
 - [**Cryptogrep inventories every crypto API call in a codebase across 26 libraries and 9 languages, with policy enforcement for weak and non-post-quantum primitives**](skills/cryptogrep-crypto-inventory.md)
 - [**Command injection, auth bypass, SSRF, and SQLi batch: Dagu eval-sink command substitution, FileGator cache-poison auth bypass, SonicJS reset-link poisoning, LibreCrawl and Reva SSRF read-back (14 GHSAs)**](alerts/2026-12-24-command-injection-auth-bypass-ssrf-and-sql-batch-ghsa.md)
 - [**Auth-exemption parsing, OnlyOffice callback write, and config injection wave: GoDoxy dot-segment bypass, libopenapi-validator segment-unaware prefix strip, Filestash unauth SSRF read-back, evcc YAML injection, Directus permission-rule drop, Akaunting .env injection, Remix-utils control-char redirect (7 GHSAs)**](alerts/2026-12-24-auth-exemption-parsing-callback-write-and-config-injection-wave-ghsa.md)
