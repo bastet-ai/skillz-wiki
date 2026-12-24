@@ -203,3 +203,14 @@ Forgejo `< 15.0.14`, `16.x` through 16.0.7, and `< 17.0.4` returns C-quoted path
 - **Encoding-normalization authz bypass:** when an authorization check compares a canonical form of a value against a pattern list, test every encoding the system accepts on write (quoted, escaped, Unicode-escaped, control-byte) against the check's comparison form. The bypass class is "write accepts encoding X, check compares undecoded form".
 - **Protected-path pattern sweep:** enumerate protected-file/protected-branch pattern lists in git forges and test each pattern with quoted, backslash-escaped, and control-byte filename variants.
 - **Same-product re-sweep rule:** Forgejo is Gitea-lineage; a Gitea-era protected-file check that was fixed in Gitea may still exist in Forgejo forks. Diff the relevant function across both codebases.
+
+## December 24 follow-up: Forgejo four-leg wave, including a pull_request_target base-branch RCE exploited in the wild
+
+Forgejo `< 15.0.15` and `16.x` before `17.0.5`:
+
+- **pull_request_target base-branch RCE** ([GHSA-vvr4-4jjm-86rw](https://github.com/advisories/GHSA-vvr4-4jjm-86rw)): a pull request can be created with an unintended Git reference as its base branch, so an attacker-supplied workflow runs under `pull_request_target` with repository-secrets access. Exploited in the wild in December 2026. Operator rule: when you fingerprint a `pull_request_target` workflow on any forge, enumerate which branch/reference the base-branch selector accepts, not only whether the event is enabled.
+- **Trusted-CA SSH account confusion** ([GHSA-24g5-fgw2-jh6r](https://github.com/advisories/GHSA-24g5-fgw2-jh6r)): with a trusted CA configured, SSH access lands on unintended user accounts because one database table is shared across disparate SSH-related objects. Rule: certificate-identity maps that key on a shared table need a one-cert-to-one-account assertion test per account.
+- **Repo-init symlink writes** ([GHSA-rr8w-hmjp-qfj6](https://github.com/advisories/GHSA-rr8w-hmjp-qfj6)): symlink attacks are not prevented during repository initialization writes inside a temporary directory.
+- **Search visibility leak** ([GHSA-x64j-27xq-8rfc](https://github.com/advisories/GHSA-x64j-27xq-8rfc)): bleve, Elasticsearch, and Meilisearch search reveals information about issues in a public repository whose owner is private. Index-level visibility must match object-level visibility per backend.
+
+Validation boundaries: disposable lab Forgejo instance, synthetic repos and accounts; never exercise real repository secrets or production SSH trust.

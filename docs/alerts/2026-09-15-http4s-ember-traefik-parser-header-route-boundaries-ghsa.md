@@ -336,3 +336,16 @@ Validation boundaries: lab Traefik with a known NTLM/Negotiate auth server, owne
 The OpenDJ DSMLv2 gateway fetches `xsd:anyURI` values server-side. Its internal-address check (added in 5.1.2) refuses loopback, link-local, private, and reserved addresses, but does not recognize some IPv6 forms that embed an IPv4 address, so NAT64/6to4/Teredo-style encodings still reach internal hosts including the cloud metadata endpoint. The fetched content is stored as the attribute value, giving a read-back oracle.
 
 **Operator test:** submit `xsd:anyURI` attribute values encoded as IPv6 transition addresses of `169.254.169.254` and loopback to a lab OpenDJ gateway and diff the stored attribute content against the benign response. SSRF guards must canonicalize every embedded-IPv4 form, not just the literal v4 address.
+
+## December 24 follow-up: NFKC normalization before percent-encoding, and a JSON-Schema format-validator battery
+
+**URI::Template NFKC normalization bypass** ([GHSA-q62h-qxx3-52jq](https://github.com/advisories/GHSA-q62h-qxx3-52jq), Perl, `0.14_01` before `0.25`): variable values and list elements are NFKC-normalized *before* percent-encoding, so a character with an ASCII compatibility form (for example U+2025) is emitted as that ASCII text rather than its percent-encoded UTF-8 octets. Any check on the template value that assumes percent-encoded form is bypassed. Rule: normalization that runs before encoding changes what the downstream parser sees; diff the emitted byte sequence, not the input string.
+
+**JSON::Schema::Validate format battery** (Perl, before `0.9.3`): format checks must be probed for Unicode and grammar looseness, not just happy-path rejection.
+
+- The `ipv4` format matches octets with `\d`, which in a decoded JSON string matches any Unicode decimal digit, so Arabic-Indic-digit addresses pass ([GHSA-25fq-rvw8-xw26](https://github.com/advisories/GHSA-25fq-rvw8-xw26)); out-of-range octets in IPv6 embedded IPv4 also pass.
+- The `email` format accepts CR, LF, and other whitespace inside the value, matching RFC 2822 address grammar instead of an RFC 5321 mailbox ([GHSA-6v7g-gvgh-vg9m](https://github.com/advisories/GHSA-6v7g-gvgh-vg9m)), a CRLF-injection carrier for anything that logs or headers the address.
+- The email comment sub-pattern has an empty alternative inside a repeated group, so an unbalanced parenthesis backtracks exponentially ([GHSA-2qgc-wvw3-cj9x](https://github.com/advisories/GHSA-2qgc-wvw3-cj9x)).
+- `compile_js` writes `uniqueKeys` key names unescaped into generated JavaScript, giving code generation from data ([GHSA-8q4p-j56h-gwqr](https://github.com/advisories/GHSA-8q4p-j56h-gwqr)).
+
+Operator rule: for every regex-based format validator, run a four-way input battery: Unicode-digit/compatibility variants, control characters (CR/LF/TAB), unbalanced delimiters for backtracking, and values that would break out of the generated code or log line. Validation boundary: offline harness with synthetic documents only; no third-party services.

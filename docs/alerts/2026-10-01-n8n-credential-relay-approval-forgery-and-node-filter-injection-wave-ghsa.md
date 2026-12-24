@@ -114,3 +114,11 @@ Three legs from the Nov 27 18:30Z wave extend this page's test matrix:
 - **Unencoded record IDs become path traversal in integration nodes** ([CVE-2026-137957 / GHSA-rr54-vvvj-xx7f](https://github.com/advisories/GHSA-rr54-vvvj-xx7f), medium): nodes build API request paths from unencoded record/table/resource ID params, so `../../` shapes arriving via webhook bodies read/modify/delete unintended resources using the node's **stored credential**. This is the URL-building half of section 3 (untyped third-party query layer): the injection grammar is path-segment space (`/`, `%2f`, `..`) rather than SQL/NoSQL, and webhook bodies are the unauthenticated input source. Battery: for every node that interpolates an ID into a URL path, send `..%2f`, `../`, and doubled-encoded variants through the least-privileged inbound channel (webhook form body) and diff which resources respond.
 
 Reporting note unchanged: marker IDs, lab credentials, owned listeners only; never exercise another tenant's credential even read-only.
+
+## December 24 follow-up: AI-provider nodes skip the host-header guard, so the platform ships its own headers to an attacker-controlled base URL
+
+n8n `2.22.0` before `2.50.19`, `3.x` before `3.7.5`, and `3.8.0` before `3.8.1`: the NVIDIA, Azure AI Foundry, Custom Endpoint, and Custom Model Endpoint nodes skip the `withoutHostEnvHeaders` and `getOpenAiClientIdentity` guards. An authenticated user who can create credentials and run workflows points the node base URL at a server they control and receives host `OPENAI_CUSTOM_HEADER...` header material ([GHSA-q8r4-cmhj-735j](https://github.com/advisories/GHSA-q8r4-cmhj-735j)).
+
+- **Guard-coverage differential by node:** this is the Nov 27 SDK-endpoint leg generalized. The audit predicate is per-node: does this node's outbound call pass through the same header-stripping/identity guard as the guarded fetcher? Enumerate every node that constructs an outbound client and diff its header handling against the reference node.
+- **Self-controlled base-URL oracle:** point the node at an owned listener, send one workflow run, and diff the received headers against a known-good node. A header that should have been stripped but arrived is the finding.
+- Validation boundary: lab n8n, owned listener, synthetic credentials only; never forward real provider headers to third-party endpoints.
