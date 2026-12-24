@@ -64,6 +64,10 @@ These advisories are useful for operators because they expose reusable TYPO3 ext
 - Evidence should include extension version, create/edit route, submitted field names redacted to canaries, before/after group membership, access to the synthetic restricted marker, and patched or allowlisted-field negative control.
 - Do not add real privileged groups, access customer-only content, brute-force user IDs, alter existing users, or retain elevated test accounts after validation.
 
+## December 23 follow-up: Powermail unauthenticated Fluid SSTI, form fields rendered as template source (GHSA-6956-f2gq-2c74, critical)
+
+The extension passes the raw value of a form field configured as "This field contains the name of the sender" directly into a Fluid View as template source without sanitization. An unauthenticated user can submit Fluid template syntax in that field to execute arbitrary Fluid ViewHelpers, disclosing server configuration, environment variables, and application source. Operator rule: in TYPO3 extension reviews, grep for form-field values passed into `render()`/`assign()` calls where the value becomes template source rather than a template variable; any user-controlled string reaching a Fluid template body is SSTI until proven otherwise. Prove only with a lab instance and a harmless ViewHelper that echoes a synthetic canary value; never read production config or env.
+
 ## Reporting notes
 
 - Lead with the concrete boundary: **backend indexer path to file read**, **OOXML entity to index/callback**, **table configuration to internal record exposure**, **crawler response header to PHP deserialization**, **frontend cookie to persistent element unserialize**, **custom helper API to SQL construction**, or **registration/profile fields to privileged frontend group assignment**.
