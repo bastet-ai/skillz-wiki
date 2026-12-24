@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Command injection, auth bypass, SSRF, and SQLi batch: Dagu eval-sink command substitution, FileGator cache-poison auth bypass, SonicJS reset-link poisoning, LibreCrawl and Reva SSRF read-back (14 GHSAs)**](alerts/2026-12-24-command-injection-auth-bypass-ssrf-and-sql-batch-ghsa.md)
 - [**Auth-exemption parsing, OnlyOffice callback write, and config injection wave: GoDoxy dot-segment bypass, libopenapi-validator segment-unaware prefix strip, Filestash unauth SSRF read-back, evcc YAML injection, Directus permission-rule drop, Akaunting .env injection, Remix-utils control-char redirect (7 GHSAs)**](alerts/2026-12-24-auth-exemption-parsing-callback-write-and-config-injection-wave-ghsa.md)
 - [**MCP Toolbox issuer confusion, Agent Mesh header spoof, NocoBase FDW code-exec, and Artemis JMX MLet / XPath XXE wave (5 GHSAs)**](alerts/2026-12-23-mcp-toolbox-issuer-agent-mesh-header-nocobase-fdw-artemis-jmx-wave-ghsa.md)
 - [**Apache Kafka OAUTHBEARER default validator silently accepts unsigned JWTs when the JWKS URL is unset, residual of CVE-2026-33557 (GHSA-j27v-m9ww-p89m)**](alerts/2026-12-23-kafka-oauthbearer-default-validator-unsigned-jwt-fallback-ghsa.md)
