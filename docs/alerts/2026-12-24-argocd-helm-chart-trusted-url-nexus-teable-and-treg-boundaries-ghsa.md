@@ -29,3 +29,25 @@
 ## Cross-cutting rule
 
 In each case the check was present somewhere in the codebase and absent at the exact sink being exercised. Inventory every path that reaches the sink (render, run, query, bulk endpoint) and test each one independently; a fix on one path is not evidence for the others.
+
+## Argo CD follow-up wave: ApplicationSet annotation leak, SCM allowlist gap, symlink override, pprof
+
+A second same-day Argo CD batch (21:31Z) adds four boundaries on the same product, all following the sibling-surface pattern above.
+
+### ApplicationSet cluster-generator annotation credential leak (critical)
+
+**Argo CD 2.4.0 and later 2.x, 3.x before 3.3.19, 3.4.x before 3.4.13, 3.5.x before 3.5.7, and 3.6.0 pre-releases** passes the `kubectl.kubernetes.io/last-applied-configuration` annotation of cluster Secrets to ApplicationSet cluster-generator templates as a parameter. A user who can create or update ApplicationSets and read generated Applications can copy the annotation into a field such as `spec.info` to obtain registered clusters' credentials. **Operator workflow:** when a generator or templating engine receives annotations or labels from one object and emits them into another, test whether the emitted sink is readable by a lower-privilege principal than the source object. Annotations are metadata, not authorization. References: <https://github.com/advisories/GHSA-3c6w-hp24-5rj8>, CVE-2026-159579.
+
+### SCM-provider allowlist not enforced for Bitbucket Cloud and Azure DevOps (critical)
+
+**Argo CD 2.8.0 before 2.10.0** fails to enforce `--allowed-scm-providers` for Bitbucket Cloud and Azure DevOps pull request generators. Non-admin users who can manage ApplicationSets can point generators at attacker-controlled hosts with a `tokenRef` to leak secrets such as `argocd-secret` and mint admin tokens. **Operator workflow:** allowlists that are enforced per-provider often have per-provider gaps; test every provider the control claims to cover, not only the default one. A `tokenRef` that resolves to a high-privilege secret turns a generator misconfiguration into credential theft. References: <https://github.com/advisories/GHSA-jfpf-88x7-w2c4>, CVE-2026-159580.
+
+### repo-server symlink resolution on parameter override files
+
+**Argo CD 1.8.0 before 2.5.0** reads `.argocd-source.yaml` and `.argocd-source-<app-name>.yaml` without checking whether they are symlinks pointing outside the repository; a symlink to another repository's checkout merges its values into the Application's parameters, visible to anyone who can view the Application. **Operator workflow:** when a tool reads a well-known filename from a repository, test a symlink variant of that filename pointing at a sibling checkout. Link resolution is a path-confinement check that must run before the read, not after. References: <https://github.com/advisories/GHSA-xq33-fv52-j3mh>, CVE-2026-159582.
+
+### Unauthenticated pprof on metrics ports
+
+**Argo CD 2.2.0 before 2.13.0** exposes unauthenticated Go pprof endpoints under `/debug/pprof/` on the application controller and API server metrics ports; in-cluster attackers can download CPU and heap profiles containing sensitive runtime data. **Operator workflow:** enumerate every port the process binds, not just the main one; metrics and debug ports frequently skip the auth middleware that guards the primary surface. Grep for `pprof`, `expvar`, and `runtime` registrations in the source or binary strings. References: <https://github.com/advisories/GHSA-wmxq-v7wf-99hq>, CVE-2026-159578.
+
+*(GHSA-7mgp-2442-q6rm / CVE-2026-159581, a Helm repository dependency-build break, was not promoted: availability/nuisance impact without an authorization or data-boundary crossing.)*
