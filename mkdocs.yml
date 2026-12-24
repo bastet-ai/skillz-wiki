@@ -68,6 +68,7 @@ nav:
   - Home: index.md
   - Skills:
       - Overview: skills/index.md
+      - Cryptogrep Crypto Inventory: skills/cryptogrep-crypto-inventory.md
       - Andromeda Bytecode C2 Lab Workflow: skills/andromeda-bytecode-c2.md
       - ProjectDiscovery Internal Network Scanning: skills/projectdiscovery-internal-network-scanning.md
       - HTTP Probing with httpx: skills/httpx.md
