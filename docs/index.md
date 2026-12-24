@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**NocoDB accepts revoked OAuth tokens as first-party sessions and keeps stale password-reset links alive; Mage AI event handlers skip the login gate; ArcadeDB keeps serving revoked users on open wire connections**](alerts/2026-12-24-nocodb-mage-ai-opa-arcadedb-and-tempfile-race-batch-ghsa.md)
 - [**Shared multi-tenant sandbox isolation: a missing `--unshare-ipc` flag let one Lean editor session read another session's message queue, and the audit method applies to any launcher that skips namespace flags**](methodology/shared-sandbox-isolation-testing.md)
 - [**Lookyloo capture pipeline: window.open bypasses page-level Playwright route interception to read local files, and the pull allow-list compares one URL parse while fetching another (2 GHSAs)**](alerts/2026-12-24-lookyloo-capture-pipeline-route-interception-and-pull-allowlist-ghsa.md)
 - [**Cryptogrep inventories every crypto API call in a codebase across 26 libraries and 9 languages, with policy enforcement for weak and non-post-quantum primitives**](skills/cryptogrep-crypto-inventory.md)
