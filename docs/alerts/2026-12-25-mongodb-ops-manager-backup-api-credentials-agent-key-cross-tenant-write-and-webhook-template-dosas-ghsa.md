@@ -4,7 +4,7 @@ description: Ops Manager backup API credential disclosure to read-only roles, ag
 date: 2026-12-25
 ---
 
-# MongoDB Ops Manager wave (4 GHSAs): backup API returns stored DB credentials, agent keys write cross-tenant
+# MongoDB Ops Manager wave (4 GHSAs): backup API returns stored DB credentials cross-tenant
 
 **Wave in one line:** four MongoDB Ops Manager GHSAs (21:30Z Dec 24 batch): a public administrative backup API returns backing-store connection credentials in cleartext to global read-only roles, an agent API key for any one project writes monitoring data into other projects and organizations, webhook alert templates run unbounded CPU/iterations, and Performance Advisor results leak cross-project.
 
