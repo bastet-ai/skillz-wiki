@@ -349,3 +349,7 @@ The OpenDJ DSMLv2 gateway fetches `xsd:anyURI` values server-side. Its internal-
 - `compile_js` writes `uniqueKeys` key names unescaped into generated JavaScript, giving code generation from data ([GHSA-8q4p-j56h-gwqr](https://github.com/advisories/GHSA-8q4p-j56h-gwqr)).
 
 Operator rule: for every regex-based format validator, run a four-way input battery: Unicode-digit/compatibility variants, control characters (CR/LF/TAB), unbalanced delimiters for backtracking, and values that would break out of the generated code or log line. Validation boundary: offline harness with synthetic documents only; no third-party services.
+
+## December 25 fold: Net::Netmask IPv6 deny-list store/lookup prefix asymmetry
+
+Net::Netmask before 3.000 stores IPv6 blocks under the base address with a "0" prefix, but checkNetblock looks up without the prefix and returns false for every IPv6 block, so a deny list tested with checkNetblock lets every listed IPv6 block through. findNetblock uses the prefix and finds the same block. The write path and the read path disagree on the stored key shape. Verify any block-list lookup implementation uses the identical key construction on store and check; test with IPv6 entries specifically since IPv4 paths may be correct. References: <https://github.com/advisories/GHSA-w6rv-343g-wv38>, <https://github.com/advisories/GHSA-w7g3-m4xv-rr6v>.

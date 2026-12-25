@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**MongoDB Ops Manager public backup API returns stored database credentials to read-only roles, and agent API keys write into other tenants (4 GHSAs)**](alerts/2026-12-25-mongodb-ops-manager-backup-api-credentials-agent-key-cross-tenant-write-and-webhook-template-dosas-ghsa.md)
 - [**Argo CD opens chart-repository home URLs without scheme validation (stored XSS), Nexus OrientDB key bypass, Teable shared-view scope escape, and treg allow-list wrapper injection (4 GHSAs)**](alerts/2026-12-24-argocd-helm-chart-trusted-url-nexus-teable-and-treg-boundaries-ghsa.md)
 - [**vm2 sandbox escapes via host Promise species and nullish this-receiver, plus Hono Lambda Host confusion, Guzzle reparse bypass, and template codegen injection (5 GHSAs)**](alerts/2026-12-24-vm2-sandbox-escapes-hono-lambda-host-confusion-guzzle-reparse-and-template-codegen-ghsa.md)
 - [**NocoDB accepts revoked OAuth tokens as first-party sessions and keeps stale password-reset links alive; Mage AI event handlers skip the login gate; ArcadeDB keeps serving revoked users on open wire connections**](alerts/2026-12-24-nocodb-mage-ai-opa-arcadedb-and-tempfile-race-batch-ghsa.md)
