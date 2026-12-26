@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**FastSchema wildcard grants reach sibling schemas and broad allows override narrow denies**](alerts/2026-12-25-fastschema-wildcard-boundaries-and-permission-precedence-ghsa.md)
 - [**KDE Ark treats archive entry names as options and escapes the extraction directory**](alerts/2026-12-25-kde-ark-entry-name-option-injection-ghsa.md)
 - [**strongSwan certificate URLs trigger outbound fetches before peer authentication**](alerts/2026-12-25-strongswan-certificate-url-preauthentication-fetch-ghsa.md)
 - [**Taskosaur integration scope confusion and Jira ID collisions cross tenant boundaries**](alerts/2026-12-25-taskosaur-tenant-scope-inference-and-jira-issue-id-collision-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**NocoDB accepts revoked OAuth tokens; Mage AI handlers skip login checks**](alerts/2026-12-24-nocodb-mage-ai-opa-arcadedb-and-tempfile-race-batch-ghsa.md)
 - [**Shared sandbox sessions expose IPC when launchers omit namespace isolation**](methodology/shared-sandbox-isolation-testing.md)
 - [**Lookyloo popup captures bypass page-level request interception**](alerts/2026-12-24-lookyloo-capture-pipeline-route-interception-and-pull-allowlist-ghsa.md)
-- [**Cryptogrep inventories cryptographic API usage for policy checks**](skills/cryptogrep-crypto-inventory.md)
