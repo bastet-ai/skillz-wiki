@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**OpenStack Glance async image imports bypass destination checks and expose fetched bytes**](alerts/2026-12-25-glance-async-import-dns-and-image-readback-ghsa.md)
 - [**FastSchema wildcard grants reach sibling schemas and broad allows override narrow denies**](alerts/2026-12-25-fastschema-wildcard-boundaries-and-permission-precedence-ghsa.md)
 - [**KDE Ark treats archive entry names as options and escapes the extraction directory**](alerts/2026-12-25-kde-ark-entry-name-option-injection-ghsa.md)
 - [**strongSwan certificate URLs trigger outbound fetches before peer authentication**](alerts/2026-12-25-strongswan-certificate-url-preauthentication-fetch-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**vm2 escapes through host Promise species and nullish receivers**](alerts/2026-12-24-vm2-sandbox-escapes-hono-lambda-host-confusion-guzzle-reparse-and-template-codegen-ghsa.md)
 - [**NocoDB accepts revoked OAuth tokens; Mage AI handlers skip login checks**](alerts/2026-12-24-nocodb-mage-ai-opa-arcadedb-and-tempfile-race-batch-ghsa.md)
 - [**Shared sandbox sessions expose IPC when launchers omit namespace isolation**](methodology/shared-sandbox-isolation-testing.md)
-- [**Lookyloo popup captures bypass page-level request interception**](alerts/2026-12-24-lookyloo-capture-pipeline-route-interception-and-pull-allowlist-ghsa.md)
