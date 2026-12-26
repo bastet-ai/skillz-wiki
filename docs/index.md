@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**KDE Ark treats archive entry names as options and escapes the extraction directory**](alerts/2026-12-25-kde-ark-entry-name-option-injection-ghsa.md)
 - [**strongSwan certificate URLs trigger outbound fetches before peer authentication**](alerts/2026-12-25-strongswan-certificate-url-preauthentication-fetch-ghsa.md)
 - [**Taskosaur integration scope confusion and Jira ID collisions cross tenant boundaries**](alerts/2026-12-25-taskosaur-tenant-scope-inference-and-jira-issue-id-collision-ghsa.md)
 - [**MongoDB Ops Manager backup API exposes database credentials to read-only roles**](alerts/2026-12-25-mongodb-ops-manager-backup-api-credentials-agent-key-cross-tenant-write-and-webhook-template-dosas-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Shared sandbox sessions expose IPC when launchers omit namespace isolation**](methodology/shared-sandbox-isolation-testing.md)
 - [**Lookyloo popup captures bypass page-level request interception**](alerts/2026-12-24-lookyloo-capture-pipeline-route-interception-and-pull-allowlist-ghsa.md)
 - [**Cryptogrep inventories cryptographic API usage for policy checks**](skills/cryptogrep-crypto-inventory.md)
-- [**Dagu evaluates command substitutions; FileGator cache poisoning bypasses login**](alerts/2026-12-24-command-injection-auth-bypass-ssrf-and-sql-batch-ghsa.md)
