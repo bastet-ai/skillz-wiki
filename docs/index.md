@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**MooX::Cmd reparses shell-free arguments and drops empty values into later flags**](alerts/2026-12-26-moox-cmd-argument-vector-reparsing-and-empty-values-ghsa.md)
 - [**Pandora document previews reach network providers and 7z links cross extraction boundaries**](alerts/2026-12-26-pandora-preview-network-and-archive-link-boundaries-ghsa.md)
 - [**MIME::Lite display names redirect mail delivery and MIME attributes inject headers**](alerts/2026-12-26-mime-lite-recipient-parser-and-header-boundaries-ghsa.md)
 - [**rustguac restricted tokens mint uncapped credentials with administrator authority**](alerts/2026-12-26-rustguac-token-minting-permission-and-lifetime-boundaries-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**strongSwan certificate URLs trigger outbound fetches before peer authentication**](alerts/2026-12-25-strongswan-certificate-url-preauthentication-fetch-ghsa.md)
 - [**Taskosaur integration scope confusion and Jira ID collisions cross tenant boundaries**](alerts/2026-12-25-taskosaur-tenant-scope-inference-and-jira-issue-id-collision-ghsa.md)
 - [**MongoDB Ops Manager backup API exposes database credentials to read-only roles**](alerts/2026-12-25-mongodb-ops-manager-backup-api-credentials-agent-key-cross-tenant-write-and-webhook-template-dosas-ghsa.md)
-- [**Argo CD trusts executable chart home URLs; Nexus and Teable bypass object authorization**](alerts/2026-12-24-argocd-helm-chart-trusted-url-nexus-teable-and-treg-boundaries-ghsa.md)
