@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**MinIO request tags bypass stored-object tag policies on reads and tag writes**](alerts/2026-12-26-minio-existing-object-tag-policy-source-confusion-ghsa.md)
 - [**MooX::Cmd reparses shell-free arguments and drops empty values into later flags**](alerts/2026-12-26-moox-cmd-argument-vector-reparsing-and-empty-values-ghsa.md)
 - [**Pandora document previews reach network providers and 7z links cross extraction boundaries**](alerts/2026-12-26-pandora-preview-network-and-archive-link-boundaries-ghsa.md)
 - [**MIME::Lite display names redirect mail delivery and MIME attributes inject headers**](alerts/2026-12-26-mime-lite-recipient-parser-and-header-boundaries-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**KDE Ark treats archive entry names as options and escapes the extraction directory**](alerts/2026-12-25-kde-ark-entry-name-option-injection-ghsa.md)
 - [**strongSwan certificate URLs trigger outbound fetches before peer authentication**](alerts/2026-12-25-strongswan-certificate-url-preauthentication-fetch-ghsa.md)
 - [**Taskosaur integration scope confusion and Jira ID collisions cross tenant boundaries**](alerts/2026-12-25-taskosaur-tenant-scope-inference-and-jira-issue-id-collision-ghsa.md)
-- [**MongoDB Ops Manager backup API exposes database credentials to read-only roles**](alerts/2026-12-25-mongodb-ops-manager-backup-api-credentials-agent-key-cross-tenant-write-and-webhook-template-dosas-ghsa.md)
