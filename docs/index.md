@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Airflow source object names escape Azure prefixes and Samba transfer directories**](alerts/2026-12-27-airflow-transfer-object-name-destination-boundaries-ghsa.md)
 - [**agent-orchestrator browser and preview origins reach existing terminals**](alerts/2026-12-27-agent-orchestrator-terminal-websocket-origin-boundary-ghsa.md)
 - [**Overblog GraphQL literal-false visibility settings expose hidden fields**](alerts/2026-12-27-overblog-graphql-literal-public-false-field-exposure-ghsa.md)
 - [**MinIO request tags bypass stored-object tag policies on reads and tag writes**](alerts/2026-12-26-minio-existing-object-tag-policy-source-confusion-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**rustguac restricted tokens mint uncapped credentials with administrator authority**](alerts/2026-12-26-rustguac-token-minting-permission-and-lifetime-boundaries-ghsa.md)
 - [**OpenStack Glance async image imports bypass destination checks and expose fetched bytes**](alerts/2026-12-25-glance-async-import-dns-and-image-readback-ghsa.md)
 - [**FastSchema wildcard grants reach sibling schemas and broad allows override narrow denies**](alerts/2026-12-25-fastschema-wildcard-boundaries-and-permission-precedence-ghsa.md)
-- [**KDE Ark treats archive entry names as options and escapes the extraction directory**](alerts/2026-12-25-kde-ark-entry-name-option-injection-ghsa.md)
