@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**SQL::Abstract turns JSON column values into SQL expressions before binding**](alerts/2026-12-27-sql-abstract-json-column-value-expression-boundary-ghsa.md)
 - [**RabbitMQ live subscriptions outlast revocation and identity variables become topic wildcards**](alerts/2026-12-27-rabbitmq-live-subscription-and-topic-variable-boundaries-ghsa.md)
 - [**Airflow source object names escape Azure prefixes and Samba transfer directories**](alerts/2026-12-27-airflow-transfer-object-name-destination-boundaries-ghsa.md)
 - [**agent-orchestrator browser and preview origins reach existing terminals**](alerts/2026-12-27-agent-orchestrator-terminal-websocket-origin-boundary-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Pandora document previews reach network providers and 7z links cross extraction boundaries**](alerts/2026-12-26-pandora-preview-network-and-archive-link-boundaries-ghsa.md)
 - [**MIME::Lite display names redirect mail delivery and MIME attributes inject headers**](alerts/2026-12-26-mime-lite-recipient-parser-and-header-boundaries-ghsa.md)
 - [**rustguac restricted tokens mint uncapped credentials with administrator authority**](alerts/2026-12-26-rustguac-token-minting-permission-and-lifetime-boundaries-ghsa.md)
-- [**OpenStack Glance async image imports bypass destination checks and expose fetched bytes**](alerts/2026-12-25-glance-async-import-dns-and-image-readback-ghsa.md)
