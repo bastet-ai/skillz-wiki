@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**OJS and OMP reviewer requests leave privileged accounts behind despite reporting failure**](alerts/2026-12-29-pkp-reviewer-role-selection-and-failed-request-state-ghsa.md)
 - [**Keycloak client flow changes bypass user authentication and scope merges widen permissions**](alerts/2026-12-29-keycloak-flow-lifecycle-and-authorization-namespace-ghsa.md)
 - [**Koillection injected clients bypass scraper network policy and gallery captions reparse HTML**](alerts/2026-12-29-koillection-injected-client-ssrf-and-lightbox-caption-reparse-ghsa.md)
 - [**Langroid delegation re-enables reserved tools for user-origin tasks**](alerts/2026-02-07-langroid-waf-bypass-rce-ghsa-x34r-63hx-w57f.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Rocket RTE Web accepts unauthenticated WebSocket connections to server-reachable TCP peers**](alerts/2026-12-28-rocket-rte-web-unauthenticated-websocket-tcp-proxy-kev.md)
 - [**python-arango-async filter keys change database queries across read and bulk-write methods**](alerts/2026-12-28-python-arango-async-filter-key-and-query-boundaries-ghsa.md)
 - [**Apache Avatica statement handles expose other users' results and backend SQL identities**](alerts/2026-12-28-avatica-statement-connection-and-remote-user-binding-ghsa.md)
-- [**Geode GitHub repository tokens become owner sessions and shared IPs expose device logins**](alerts/2026-12-27-geode-github-token-type-and-device-login-boundaries-ghsa.md)
