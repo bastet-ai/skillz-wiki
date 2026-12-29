@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**node-tar readers disagree on archive members and entry bodies expose neighboring bytes**](alerts/2026-12-29-node-tar-entry-framing-and-body-buffer-boundaries-ghsa.md)
 - [**Kestra worker status leaks live task configuration despite main API authentication**](alerts/2026-09-17-python-policy-sandbox-traversal-umbraco-reference-expansion-and-mariadb-local-infile-ghsa.md#kestra-follow-up-live-task-serialization-crosses-the-management-listener)
 - [**Pulumi MCP registry lookups allow unauthenticated provider execution and CLI option injection**](alerts/2026-12-29-pulumi-mcp-http-provider-execution-and-cli-option-boundary-ghsa.md)
 - [**OJS and OMP reviewer requests leave privileged accounts behind despite reporting failure**](alerts/2026-12-29-pkp-reviewer-role-selection-and-failed-request-state-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**MikoPBX playback path rewriting bypasses validation and exposes files outside media storage**](alerts/2026-12-28-mikopbx-playback-postvalidation-path-rewrite-ghsa.md)
 - [**Mojo::DOM turns escaped title and textarea text into markup during serialization**](alerts/2026-12-28-mojo-dom-rcdata-serialization-sanitizer-boundary-ghsa.md)
 - [**Validator request-selected schemas expose server execution and local files**](alerts/2026-12-28-validator-request-schema-compilation-and-packaged-runtime-ghsa.md)
-- [**Rocket RTE Web accepts unauthenticated WebSocket connections to server-reachable TCP peers**](alerts/2026-12-28-rocket-rte-web-unauthenticated-websocket-tcp-proxy-kev.md)
