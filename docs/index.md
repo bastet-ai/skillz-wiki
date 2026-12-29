@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Kestra worker status leaks live task configuration despite main API authentication**](alerts/2026-09-17-python-policy-sandbox-traversal-umbraco-reference-expansion-and-mariadb-local-infile-ghsa.md#kestra-follow-up-live-task-serialization-crosses-the-management-listener)
 - [**Pulumi MCP registry lookups allow unauthenticated provider execution and CLI option injection**](alerts/2026-12-29-pulumi-mcp-http-provider-execution-and-cli-option-boundary-ghsa.md)
 - [**OJS and OMP reviewer requests leave privileged accounts behind despite reporting failure**](alerts/2026-12-29-pkp-reviewer-role-selection-and-failed-request-state-ghsa.md)
 - [**Keycloak client flow changes bypass user authentication and scope merges widen permissions**](alerts/2026-12-29-keycloak-flow-lifecycle-and-authorization-namespace-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Mojo::DOM turns escaped title and textarea text into markup during serialization**](alerts/2026-12-28-mojo-dom-rcdata-serialization-sanitizer-boundary-ghsa.md)
 - [**Validator request-selected schemas expose server execution and local files**](alerts/2026-12-28-validator-request-schema-compilation-and-packaged-runtime-ghsa.md)
 - [**Rocket RTE Web accepts unauthenticated WebSocket connections to server-reachable TCP peers**](alerts/2026-12-28-rocket-rte-web-unauthenticated-websocket-tcp-proxy-kev.md)
-- [**python-arango-async filter keys change database queries across read and bulk-write methods**](alerts/2026-12-28-python-arango-async-filter-key-and-query-boundaries-ghsa.md)

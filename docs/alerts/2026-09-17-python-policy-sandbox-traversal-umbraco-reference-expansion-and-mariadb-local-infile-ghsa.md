@@ -51,6 +51,27 @@ Five more durable records landed 15 minutes after the main wave:
 
 Tracked from the same batch without promotion: ExifReader HEIC/AVIF `iloc` box memory-exhaustion DoS ([GHSA-pj96-35fp-cfcc](https://github.com/advisories/GHSA-pj96-35fp-cfcc)), RabbitMQ amqp091-go PLAIN credentials retained in exported struct fields (log/APM leak hygiene, no remote boundary), QoS signed-cast flooding, missing TLS minimum, sub-spec frame-size DoS, unbounded body allocation DoS, malformed-field-length DoS, AsyncHttpClient unbounded HTTP/1.1 response decompression DoS (GHSA-7grg-jcf7-rpmx), vLLM request-selected PyNvVideoCodec GPU decode VRAM exhaustion (GHSA-8pw2-6jv3-mj5j). Grav watermark traversal and the Flex callable incomplete-fix pair were folded onto the [Aug 25 Grav page](2026-08-25-grav-sandbox-escape-and-privilege-host-origin-boundaries-ghsa.md).
 
+## Kestra follow-up: live task serialization crosses the management listener
+
+[GHSA-m65f-q5gj-hg46 / CVE-2026-73246](https://github.com/kestra-io/kestra/security/advisories/GHSA-m65f-q5gj-hg46) adds a concrete `/worker` sink to the management-port workflow above. Without independent management authentication, anonymous callers on port 8081 can receive running task configuration even when Basic Auth protects port 8080. The report reproduces this with synthetic environment data on 1.3.26. This is disclosure, not demonstrated command execution.
+
+The upstream advisory was published August 7, 2026, updated December 29, and ingested into the global advisory feed December 29. Its package metadata lists fixes **1.3.51, 2.0.18 and 2.1.3**. The narrative mentions only the two newer branches; do not mistake that omission for absence of a 1.3 backport, or treat the historical phrase "latest release" as current version evidence.
+
+Source comparison of [1.3.26 WorkerEndpoint](https://github.com/kestra-io/kestra/blob/v1.3.26/worker/src/main/java/io/kestra/worker/endpoint/WorkerEndpoint.java) and [1.3.51 WorkerEndpoint](https://github.com/kestra-io/kestra/blob/v1.3.51/worker/src/main/java/io/kestra/worker/endpoint/WorkerEndpoint.java) shows removal of `defaultSensitive = false`, while task serialization remains. The [1.3.51 application configuration](https://github.com/kestra-io/kestra/blob/v1.3.51/cli/src/main/resources/application.yml) removes blanket anonymous management settings. **A protected response is not necessarily a minimized response.** Check access decisions and returned fields separately.
+
+### Canary-only replay plan
+
+This is a proposed workflow, not an executed Kestra exploit. Use an isolated, disposable deployment with no real connections, credentials, retained workflows or other users. Obtain explicit scope for each listener; a public web hostname does not authorize probing adjacent ports.
+
+1. **Inventory deployment shape first.** Record image digest, numbered version, standalone versus worker process, published ports and each listener's authentication configuration. An unreachable management listener is a reachability observation, not proof that the application handler is fixed.
+2. **Prepare an owned task.** Through normal authenticated administration, create one short-lived lab task whose environment contains only a unique non-secret marker. Reuse a harmless lab waiting task rather than importing an execution payload. Note its start and stop times.
+3. **Compare identity boundaries.** While that task is active, compare an anonymous request to an approved protected API route on 8080 with one to `/worker` on 8081. Do not disable authentication to manufacture the contrast. Record method, listener, identity, status, content type and marker presence, not full response bodies.
+4. **Separate empty from denied.** Repeat once after the task ends. An anonymous empty list while idle cannot exclude a disclosure that depends on live work. Do not poll production jobs to find a favorable window.
+5. **Use two negative controls.** Repeat with independent management authentication configured, then with a fixed release under its intended defaults. Supply no credentials in the anonymous controls. An authenticated management response containing task details is a different finding from anonymous exposure.
+6. **Stop at marker evidence.** Do not replay disclosed credentials, query `/env`, request heap dumps, change log levels or start additional workloads. Keep the comparison restricted to the synthetic task and stop if unrelated data appears.
+
+Report the minimum chain: approved management reachability, anonymous handler access, live-task state and synthetic marker serialization. Preserve version/configuration and timing alongside the decision table. For analogous orchestration products, propose the same active-versus-idle test on documented status handlers that return domain objects; do not infer equivalent exposure merely from a neighboring port or familiar framework.
+
 ## Reporting heuristics
 
 - For sandbox traversal bypasses, name the stdlib entry point (`Formatter.get_field`, `format_map`), the exact guard it circumvents (`safer_getattr`, `_getattr_`), and the highest-value reachable object class; prove disclosure with an in-memory marker only.
