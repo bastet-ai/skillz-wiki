@@ -1,4 +1,4 @@
-# Langroid `TableChatAgent` WAF-bypass boundary check
+# Langroid wave (8 GHSAs): delegation must preserve parent tool permissions
 
 GitHub advisory: <https://github.com/advisories/GHSA-x34r-63hx-w57f> / CVE-2026-25481.
 
@@ -36,6 +36,26 @@ Prioritize this when a target:
 Lead with the crossed boundary: **untrusted prompt or retrieved content to dataframe expression sandbox escape**. Strong reports show that the application relies on `TableChatAgent` filtering as a security boundary, that the model/tool path is reachable by the attacker, and that an inert capability escape is possible in a controlled environment.
 
 Keep the proof bounded. This page is for authorized validation, not for publishing payloads that read files, exfiltrate credentials, call metadata endpoints, or run production commands.
+
+## December 29 TaskTool delegation policy follow-up
+
+[GHSA-wj4j-h3xc-c5j2](https://github.com/advisories/GHSA-wj4j-h3xc-c5j2) / CVE-2026-161362 is the global entry for upstream [GHSA-78x2-mgm6-3qgc](https://github.com/langroid/langroid/security/advisories/GHSA-78x2-mgm6-3qgc), not a second vulnerability. The global entry covers `0.65.7 <= langroid < 0.70.6`. The upstream report describes measurements made November 26; December 29 is global ingestion, not the initial discovery date.
+
+**Boundary:** a user-origin `task_tool` request could name a registered tool that the parent disabled with `use=False, handle=False`. Sub-agent creation re-enabled it, so carried tool JSON could reach its handler before a model response. This is distinct from the earlier direct tool-dispatch issue: test policy inheritance at delegation, not only the parent's dispatcher.
+
+The [upstream fix](https://github.com/langroid/langroid/commit/cb997c14c2f8398c59259dd2d66ae7ff49d4d123) introduces origin-aware tool selection in synchronous and asynchronous handlers. User-origin requests consult the parent's usable-tool set; genuine model delegation retains the documented sub-agent-only behavior. Missing origin information fails closed.
+
+### Proposed isolated replay
+
+Prerequisites: disposable environments for 0.70.5 and 0.70.6, MockLM, no provider credentials, and two inert tools that only append fixed strings to separate in-memory ledgers. Register one public tool and one reserved tool; enable TaskTool. Never attach shell, file, database, network, or production orchestration handlers.
+
+1. Confirm direct user JSON cannot invoke the reserved tool.
+2. Compare user-origin delegation naming that tool, `ALL`, and `NONE`. Record the selected child tools and handler ledger, not just response text.
+3. Repeat with a genuine model-origin delegation as a positive control and with TaskTool disabled as a negative control.
+4. Compare sync and async dispatch. Include user documents lacking explicit taint and tool objects retaining taint after relay.
+5. On the fixed build, require reserved-tool rejection for user input while the public tool still runs in the child. Record child identity so parent fallback cannot masquerade as successful delegation.
+
+Capture package versions, origin metadata, parent/child permissions, and marker-only handler calls. These are proposed validation steps, not a locally executed exploit. Report impact only for capabilities actually configured in the application; delegation bypass alone does not prove host execution.
 
 ## July 2 Langroid SQL and file-tool boundary follow-up
 
