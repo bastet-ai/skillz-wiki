@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Kamal Proxy path normalization changes which backend owns a request**](alerts/2026-12-30-kamal-proxy-prefix-routing-and-forwarding-boundaries-ghsa.md)
 - [**Portr SSH tunnel cancellation lets another connection release and reclaim a route**](alerts/2026-12-30-portr-tunnel-cancellation-connection-ownership-ghsa.md)
 - [**Krayin CRM public import storage bypasses download login checks and can retain legacy files**](alerts/2026-12-30-krayin-import-public-storage-and-legacy-artifact-boundary-ghsa.md)
 - [**Nessie public path prefixes bypass authentication when routing normalizes dot segments**](alerts/2026-12-30-nessie-anonymous-prefix-and-normalized-routing-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Shuffle duplicate registration creates foreign membership that authorizes password resets**](alerts/2026-12-29-shuffle-registration-membership-and-password-reset-authority-ghsa.md)
 - [**LibreNMS device-controlled SLA labels bypass escaping in list views despite a safe detail view**](alerts/2026-12-29-librenms-snmp-sla-list-detail-renderer-boundary-ghsa.md)
 - [**node-tar readers disagree on archive members and entry bodies expose neighboring bytes**](alerts/2026-12-29-node-tar-entry-framing-and-body-buffer-boundaries-ghsa.md)
-- [**Kestra worker status leaks live task configuration despite main API authentication**](alerts/2026-09-17-python-policy-sandbox-traversal-umbraco-reference-expansion-and-mariadb-local-infile-ghsa.md#kestra-follow-up-live-task-serialization-crosses-the-management-listener)
