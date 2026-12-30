@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Mojolicious CONNECT, redirects and reused tunnels send cookies or proxy credentials to the wrong peer**](alerts/2026-12-29-mojolicious-proxy-connect-cookie-and-credential-boundaries-ghsa.md)
 - [**Shuffle duplicate registration creates foreign membership that authorizes password resets**](alerts/2026-12-29-shuffle-registration-membership-and-password-reset-authority-ghsa.md)
 - [**LibreNMS device-controlled SLA labels bypass escaping in list views despite a safe detail view**](alerts/2026-12-29-librenms-snmp-sla-list-detail-renderer-boundary-ghsa.md)
 - [**node-tar readers disagree on archive members and entry bodies expose neighboring bytes**](alerts/2026-12-29-node-tar-entry-framing-and-body-buffer-boundaries-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Keycloak client flow changes bypass user authentication and scope merges widen permissions**](alerts/2026-12-29-keycloak-flow-lifecycle-and-authorization-namespace-ghsa.md)
 - [**Koillection injected clients bypass scraper network policy and gallery captions reparse HTML**](alerts/2026-12-29-koillection-injected-client-ssrf-and-lightbox-caption-reparse-ghsa.md)
 - [**Langroid delegation re-enables reserved tools for user-origin tasks**](alerts/2026-02-07-langroid-waf-bypass-rce-ghsa-x34r-63hx-w57f.md)
-- [**MikoPBX playback path rewriting bypasses validation and exposes files outside media storage**](alerts/2026-12-28-mikopbx-playback-postvalidation-path-rewrite-ghsa.md)
