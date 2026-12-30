@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Portr SSH tunnel cancellation lets another connection release and reclaim a route**](alerts/2026-12-30-portr-tunnel-cancellation-connection-ownership-ghsa.md)
 - [**Krayin CRM public import storage bypasses download login checks and can retain legacy files**](alerts/2026-12-30-krayin-import-public-storage-and-legacy-artifact-boundary-ghsa.md)
 - [**Nessie public path prefixes bypass authentication when routing normalizes dot segments**](alerts/2026-12-30-nessie-anonymous-prefix-and-normalized-routing-ghsa.md)
 - [**Mage AI role and path escape reports require checking the deployed policy and final sink**](alerts/2026-12-30-mage-ai-role-fallback-decoding-and-deployed-source-boundaries-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**LibreNMS device-controlled SLA labels bypass escaping in list views despite a safe detail view**](alerts/2026-12-29-librenms-snmp-sla-list-detail-renderer-boundary-ghsa.md)
 - [**node-tar readers disagree on archive members and entry bodies expose neighboring bytes**](alerts/2026-12-29-node-tar-entry-framing-and-body-buffer-boundaries-ghsa.md)
 - [**Kestra worker status leaks live task configuration despite main API authentication**](alerts/2026-09-17-python-policy-sandbox-traversal-umbraco-reference-expansion-and-mariadb-local-infile-ghsa.md#kestra-follow-up-live-task-serialization-crosses-the-management-listener)
-- [**Pulumi MCP registry lookups allow unauthenticated provider execution and CLI option injection**](alerts/2026-12-29-pulumi-mcp-http-provider-execution-and-cli-option-boundary-ghsa.md)
