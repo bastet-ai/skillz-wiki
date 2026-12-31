@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**JSON::PP drops escaped zeroes and merges distinct object keys**](alerts/2026-12-31-json-pp-escaped-zero-object-identity-ghsa.md)
 - [**Froala decodes sanitized URLs back into executable schemes in html.set**](alerts/2026-12-31-froala-post-sanitization-url-decoding-ghsa.md)
 - [**rustypaste URL expiry naming escapes a previously validated upload directory**](alerts/2026-12-30-rustypaste-expiry-path-rebinding-and-sibling-handler-ghsa.md)
 - [**haproxy-auth-request retains caller identity headers when authentication omits them**](alerts/2026-12-30-haproxy-auth-request-missing-identity-header-provenance-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Portr SSH tunnel cancellation lets another connection release and reclaim a route**](alerts/2026-12-30-portr-tunnel-cancellation-connection-ownership-ghsa.md)
 - [**Krayin CRM public import storage bypasses download login checks and can retain legacy files**](alerts/2026-12-30-krayin-import-public-storage-and-legacy-artifact-boundary-ghsa.md)
 - [**Nessie public path prefixes bypass authentication when routing normalizes dot segments**](alerts/2026-12-30-nessie-anonymous-prefix-and-normalized-routing-ghsa.md)
-- [**Mage AI role and path escape reports require checking the deployed policy and final sink**](alerts/2026-12-30-mage-ai-role-fallback-decoding-and-deployed-source-boundaries-ghsa.md)
