@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Froala decodes sanitized URLs back into executable schemes in html.set**](alerts/2026-12-31-froala-post-sanitization-url-decoding-ghsa.md)
 - [**rustypaste URL expiry naming escapes a previously validated upload directory**](alerts/2026-12-30-rustypaste-expiry-path-rebinding-and-sibling-handler-ghsa.md)
 - [**haproxy-auth-request retains caller identity headers when authentication omits them**](alerts/2026-12-30-haproxy-auth-request-missing-identity-header-provenance-ghsa.md)
 - [**Glob literal paths select descendants that a custom subtree exclusion blocks during recursive walking**](alerts/2026-12-30-glob-literal-prefix-subtree-exclusion-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Krayin CRM public import storage bypasses download login checks and can retain legacy files**](alerts/2026-12-30-krayin-import-public-storage-and-legacy-artifact-boundary-ghsa.md)
 - [**Nessie public path prefixes bypass authentication when routing normalizes dot segments**](alerts/2026-12-30-nessie-anonymous-prefix-and-normalized-routing-ghsa.md)
 - [**Mage AI role and path escape reports require checking the deployed policy and final sink**](alerts/2026-12-30-mage-ai-role-fallback-decoding-and-deployed-source-boundaries-ghsa.md)
-- [**iTerm2 remote terminal output becomes locally executed SSH reconnection arguments**](alerts/2026-12-29-iterm2-ssh-reconnection-output-provenance-ghsa.md)
