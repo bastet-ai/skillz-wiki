@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**rustypaste URL expiry naming escapes a previously validated upload directory**](alerts/2026-12-30-rustypaste-expiry-path-rebinding-and-sibling-handler-ghsa.md)
 - [**haproxy-auth-request retains caller identity headers when authentication omits them**](alerts/2026-12-30-haproxy-auth-request-missing-identity-header-provenance-ghsa.md)
 - [**Glob literal paths select descendants that a custom subtree exclusion blocks during recursive walking**](alerts/2026-12-30-glob-literal-prefix-subtree-exclusion-ghsa.md)
 - [**Ruby debugger alternate protocols and missing-cookie states bypass listener authentication**](alerts/2026-12-30-ruby-debug-protocol-cookie-authentication-boundaries-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Nessie public path prefixes bypass authentication when routing normalizes dot segments**](alerts/2026-12-30-nessie-anonymous-prefix-and-normalized-routing-ghsa.md)
 - [**Mage AI role and path escape reports require checking the deployed policy and final sink**](alerts/2026-12-30-mage-ai-role-fallback-decoding-and-deployed-source-boundaries-ghsa.md)
 - [**iTerm2 remote terminal output becomes locally executed SSH reconnection arguments**](alerts/2026-12-29-iterm2-ssh-reconnection-output-provenance-ghsa.md)
-- [**Mojolicious CONNECT, redirects and reused tunnels send cookies or proxy credentials to the wrong peer**](alerts/2026-12-29-mojolicious-proxy-connect-cookie-and-credential-boundaries-ghsa.md)
