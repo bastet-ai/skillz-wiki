@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**Jpom file-existence checks expose another workspace's download token**](alerts/2026-12-31-jpom-file-existence-download-authority-ghsa.md)
 - [**JSON::PP drops escaped zeroes and merges distinct object keys**](alerts/2026-12-31-json-pp-escaped-zero-object-identity-ghsa.md)
 - [**Froala decodes sanitized URLs back into executable schemes in html.set**](alerts/2026-12-31-froala-post-sanitization-url-decoding-ghsa.md)
 - [**rustypaste URL expiry naming escapes a previously validated upload directory**](alerts/2026-12-30-rustypaste-expiry-path-rebinding-and-sibling-handler-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Kamal Proxy path normalization changes which backend owns a request**](alerts/2026-12-30-kamal-proxy-prefix-routing-and-forwarding-boundaries-ghsa.md)
 - [**Portr SSH tunnel cancellation lets another connection release and reclaim a route**](alerts/2026-12-30-portr-tunnel-cancellation-connection-ownership-ghsa.md)
 - [**Krayin CRM public import storage bypasses download login checks and can retain legacy files**](alerts/2026-12-30-krayin-import-public-storage-and-legacy-artifact-boundary-ghsa.md)
-- [**Nessie public path prefixes bypass authentication when routing normalizes dot segments**](alerts/2026-12-30-nessie-anonymous-prefix-and-normalized-routing-ghsa.md)
