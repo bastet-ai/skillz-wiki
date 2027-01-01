@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**LiteSpeed CGI stderr routing lets tenants inherit root-opened file-write authority**](alerts/2027-01-01-litespeed-cgi-stderr-descriptor-authority-ghsa.md)
 - [**rumdl repository settings launch local commands during Markdown checks and editor use**](alerts/2027-01-01-rumdl-repository-tool-execution-permission-ghsa.md)
 - [**NocoBase collection selectors redirect allowed requests into unauthorized repositories**](alerts/2027-01-01-nocobase-collection-selector-repository-authority-ghsa.md)
 - [**Postiz multipart upload fields allow another organization's R2 media to be replaced or deleted**](alerts/2026-08-07-file-tenant-network-config-authority-boundaries-ghsa.md#2f-postiz-multipart-fields-change-storage-operation-and-cross-organization-ownership)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Cpanel::JSON::XS BOM decoding shifts trusted caller arguments and accepts objects as strings**](alerts/2026-12-31-cpanel-json-xs-bom-argument-and-schema-boundaries-ghsa.md)
 - [**Jpom file-existence checks expose another workspace's download token**](alerts/2026-12-31-jpom-file-existence-download-authority-ghsa.md)
 - [**JSON::PP drops escaped zeroes and merges distinct object keys**](alerts/2026-12-31-json-pp-escaped-zero-object-identity-ghsa.md)
-- [**Froala decodes sanitized URLs back into executable schemes in html.set**](alerts/2026-12-31-froala-post-sanitization-url-decoding-ghsa.md)
