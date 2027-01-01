@@ -97,6 +97,34 @@ Durable axes:
 - **Token-family inventory before probing.** Enumerate every place the product issues a signed blob (auth code, refresh, invite, reset, provisioning, API key bootstrap), record claim shapes, then test whether consumers distinguish families. If claim schemas overlap, assume cross-family acceptance until a negative proves otherwise.
 - Validation boundary for both legs: disposable self-hosted Postiz build, synthetic canary files outside the app root (never the real `.env`, see 2c), attacker-owned Discord test server or mock delivery sink, disposable orgs/users only. Positives: canary bytes arriving as an attachment; forged token accepted at a session/invitation/reset consumer it was never minted for. GHSA package version fields were empty at scan time, confirm bands against the vendor advisory before reporting.
 
+## 2f. Postiz multipart fields change storage operation and cross organization ownership
+
+[GHSA-p4rc-p76m-6cwf / CVE-2027-1980](https://github.com/advisories/GHSA-p4rc-p76m-6cwf) and the [primary advisory, PSA-2026-G4ARYH](https://gadvisory.org/advisories/PSA-2026-G4ARYH), describe a Cloudflare R2-specific upload boundary. The reporter identifies versions from **2.26.1 to before 2.28.0**, with other versions unknown; local-storage installations are excluded. A signed-in user who knows a media object's public filename could overwrite or delete it, including another organization's media. This does **not** establish object listing or file disclosure. January 1, 2027 publication must not be confused with the December 17, 2026 patches and release.
+
+**Operator finding:** a missing multipart selector can change the storage operation, while a well-formed object key still does not prove the caller owns the upload.
+
+### Separate request grammar from upload ownership
+
+Review both fixes rather than treating a filename regex as authorization:
+
+- The [first patch, `f8251805`](https://github.com/gitroomhq/postiz-app/commit/f8251805f7d85f6cd7d95392344b30e484368f10), adds object-key, nonempty upload-ID, and part-number validation. Its comment explains that omitted multipart selectors can leave an ordinary object operation. The reporter confirms plain write/delete impact; do not promote the comment's mention of GET into a demonstrated read primitive.
+- The [ownership patch, `7d7a83b9`](https://github.com/gitroomhq/postiz-app/commit/7d7a83b9c3d5fe2c800072ca965e51fff962e61a), passes the authenticated organization's ID into the upload dispatcher. Initiation records a server-generated key against that organization in Redis for one day. Prepare, list, complete, abort, and sign handlers consult that mapping before contacting storage or producing a signed URL. This is a key-to-organization check, not evidence of a stored upload-ID-to-key binding.
+- The [v2.28.0 release](https://github.com/gitroomhq/postiz-app/releases/tag/v2.28.0) was published December 17, 2026. Its uploader source matches the reviewed ownership-patch snapshot. Keep pre-validation, grammar-only, and ownership-aware source cohorts separate when comparing deployments.
+
+### Proposed denied-storage validation workflow
+
+Use a disposable Postiz environment, two synthetic organizations A/B, fake storage credentials, mock Redis, and an SDK/signing recorder that refuses all network requests. Do not connect an operational R2 bucket, enumerate filenames, overwrite media, or redeem signed URLs.
+
+1. Capture one normal upload initiation per organization. Retain only the canary key, upload ID, and owner label. Obtain B's key from the fixture, never from another customer's posts.
+2. Inventory `create-multipart-upload`, `prepare-upload-parts`, `sign-part`, `list-parts`, `complete-multipart-upload`, and `abort-multipart-upload` under the deployment's media API prefix.
+3. Replay omitted, empty, wrong-type, valid-own, and valid-foreign keys/IDs through each applicable handler. Compare singular signing with batched part preparation, since their input nesting differs.
+4. Record the authenticated organization, parsed selectors, ownership lookup, command class, canonical key, and presence of multipart query fields at the denied serialization/signing sink. A `400`, `500`, or command-class name alone does not establish the effective storage operation.
+5. Run A with B's syntactically valid fixture key. A grammar check may pass; the ownership-aware snapshot should reject before signing or storage dispatch. Repeat with an absent or expired owner mapping, plus B's own positive control.
+6. For omitted-selector cases, compare actual SDK serialization against the complete multipart control without sending either request. Report operation drift only if the resulting method/query confirms it; report overwrite/delete as source-described until an authorized disposable storage replay independently proves it.
+7. Preserve the handler/selector/owner/sink decision table and exact source revisions. Stop at denied effects. Do not infer read access, executable uploads, or scheduled-post compromise from a generated URL alone.
+
+**Verification here:** thirteen static source assertions passed across the pre-validation, grammar-only, ownership-aware, and release-tag uploader/controller sources. No vulnerable Postiz service, storage request, signed-URL redemption, overwrite, deletion, or exploit was executed. The workflow above is proposed lab validation, not a reproduced application exploit.
+
 ## 3. SuperTokens: bind tenant identity at every query and mutation
 
 Treat the sparse SuperTokens record as a hypothesis requiring a two-tenant matrix, not evidence that every endpoint crosses tenants.
