@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**rumdl repository settings launch local commands during Markdown checks and editor use**](alerts/2027-01-01-rumdl-repository-tool-execution-permission-ghsa.md)
 - [**NocoBase collection selectors redirect allowed requests into unauthorized repositories**](alerts/2027-01-01-nocobase-collection-selector-repository-authority-ghsa.md)
 - [**Postiz multipart upload fields allow another organization's R2 media to be replaced or deleted**](alerts/2026-08-07-file-tenant-network-config-authority-boundaries-ghsa.md#2f-postiz-multipart-fields-change-storage-operation-and-cross-organization-ownership)
 - [**Cyrus IMAP sharees change mailbox permissions and retain selected-mailbox access after revocation**](alerts/2027-01-01-cyrus-imap-shared-resource-authority-and-sieve-storage-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**Jpom file-existence checks expose another workspace's download token**](alerts/2026-12-31-jpom-file-existence-download-authority-ghsa.md)
 - [**JSON::PP drops escaped zeroes and merges distinct object keys**](alerts/2026-12-31-json-pp-escaped-zero-object-identity-ghsa.md)
 - [**Froala decodes sanitized URLs back into executable schemes in html.set**](alerts/2026-12-31-froala-post-sanitization-url-decoding-ghsa.md)
-- [**rustypaste URL expiry naming escapes a previously validated upload directory**](alerts/2026-12-30-rustypaste-expiry-path-rebinding-and-sibling-handler-ghsa.md)
