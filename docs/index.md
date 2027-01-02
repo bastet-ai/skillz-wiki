@@ -7,6 +7,9 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**MONAI Label binds all interfaces with authentication disabled by default**](alerts/2027-01-02-monailabel-insecure-default-initialization-ghsa.md)
+- [**Craft CMS GraphQL passes unvalidated criteria to query methods when Dev Mode is off**](alerts/2027-01-02-craft-cms-graphql-sql-injection-ghsa.md)
+
 - [**ReClip URL fields become downloader options that return local-file markers through errors**](alerts/2027-01-02-reclip-url-argument-and-diagnostic-file-boundary-ghsa.md)
 - [**LiteSpeed CGI stderr routing lets tenants inherit root-opened file-write authority**](alerts/2027-01-01-litespeed-cgi-stderr-descriptor-authority-ghsa.md)
 - [**rumdl repository settings launch local commands during Markdown checks and editor use**](alerts/2027-01-01-rumdl-repository-tool-execution-permission-ghsa.md)
@@ -17,3 +20,4 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**webbrowser URL template expansion turns URL whitespace into browser options**](alerts/2026-12-31-webbrowser-url-template-argument-boundary-ghsa.md)
 - [**Cpanel::JSON::XS BOM decoding shifts trusted caller arguments and accepts objects as strings**](alerts/2026-12-31-cpanel-json-xs-bom-argument-and-schema-boundaries-ghsa.md)
 - [**Jpom file-existence checks expose another workspace's download token**](alerts/2026-12-31-jpom-file-existence-download-authority-ghsa.md)
+

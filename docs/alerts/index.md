@@ -1,5 +1,8 @@
 # Alerts
 
+- [MONAI Label wave (1 GHSA): server binds all interfaces with auth disabled by default](2027-01-02-monailabel-insecure-default-initialization-ghsa.md)
+- [Craft CMS wave (1 GHSA): unvalidated fields reach query methods through GraphQL criteria](2027-01-02-craft-cms-graphql-sql-injection-ghsa.md)
+
 - [Code-review MCP and ML model-loading boundaries (5 GHSAs)](2026-12-23-code-review-mcp-and-ml-model-loading-boundaries-ghsa.md)
 
 High-signal incident notes, malware waves, CVE writeups, and active defensive references.
