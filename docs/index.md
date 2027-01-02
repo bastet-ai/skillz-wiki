@@ -7,6 +7,7 @@ title: Skillz Wiki
 Agent-ready offensive security skills, recon workflows, and replayable exploit-path notes.
 
 ## Recent entries
+- [**ReClip URL fields become downloader options that return local-file markers through errors**](alerts/2027-01-02-reclip-url-argument-and-diagnostic-file-boundary-ghsa.md)
 - [**LiteSpeed CGI stderr routing lets tenants inherit root-opened file-write authority**](alerts/2027-01-01-litespeed-cgi-stderr-descriptor-authority-ghsa.md)
 - [**rumdl repository settings launch local commands during Markdown checks and editor use**](alerts/2027-01-01-rumdl-repository-tool-execution-permission-ghsa.md)
 - [**NocoBase collection selectors redirect allowed requests into unauthorized repositories**](alerts/2027-01-01-nocobase-collection-selector-repository-authority-ghsa.md)
@@ -16,4 +17,3 @@ Agent-ready offensive security skills, recon workflows, and replayable exploit-p
 - [**webbrowser URL template expansion turns URL whitespace into browser options**](alerts/2026-12-31-webbrowser-url-template-argument-boundary-ghsa.md)
 - [**Cpanel::JSON::XS BOM decoding shifts trusted caller arguments and accepts objects as strings**](alerts/2026-12-31-cpanel-json-xs-bom-argument-and-schema-boundaries-ghsa.md)
 - [**Jpom file-existence checks expose another workspace's download token**](alerts/2026-12-31-jpom-file-existence-download-authority-ghsa.md)
-- [**JSON::PP drops escaped zeroes and merges distinct object keys**](alerts/2026-12-31-json-pp-escaped-zero-object-identity-ghsa.md)
